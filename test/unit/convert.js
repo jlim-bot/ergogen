@@ -443,7 +443,7 @@ describe('Convert', function() {
         plate.boundary.should.equal(0)
         const casing = mesh(convert.jscad_to_stl(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'case.jscad'), 'utf8')))
         bounds_near(casing, [-26.894, -19.9598, 0], [146.7853, 97.2431, 7.5], 1e-3)
-        casing.volume.should.be.closeTo(38434.44, 0.1)
+        casing.volume.should.be.closeTo(38434.44, 0.01)
         casing.boundary.should.equal(0)
     })
 })
