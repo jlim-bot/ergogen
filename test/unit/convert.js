@@ -295,9 +295,11 @@ describe('Convert', function() {
             const key_of = point => point.map(value => Math.round(value * 1e6)).join(',')
             const ka = key_of(a)
             const kb = key_of(b)
+            if (ka == kb) return
             const key = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`
-            const edge = edges.get(key) || {count: 0, a, b}
+            const edge = edges.get(key) || {count: 0, forward: 0}
             edge.count++
+            if (ka < kb) edge.forward++
             edges.set(key, edge)
         }
         for (const [a, b, c] of triangles) {
@@ -312,24 +314,10 @@ describe('Convert', function() {
             add_edge(b, c)
             add_edge(c, a)
         }
-        // a vertex of one polygon often lies in the middle of a neighbour's edge, so a
-        // closed solid still has edges that are not paired one to one. such an edge is
-        // only a real opening when its interior is not covered by another boundary edge
-        const boundary_edges = [...edges.values()].filter(edge => edge.count != 2)
-        const point_on_segment = (point, a, b) => {
-            const ab = sub(b, a)
-            const length2 = dot(ab, ab)
-            const t = length2 == 0 ? 0 : Math.max(0, Math.min(1, dot(sub(point, a), ab) / length2))
-            const closest = [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t]
-            return Math.hypot(closest[0] - point[0], closest[1] - point[1], closest[2] - point[2])
-        }
+        // every edge of a closed manifold is shared by two triangles, traversed in opposite directions
         let boundary = 0
-        for (const edge of boundary_edges) {
-            const covered = [0.25, 0.5, 0.75].every(t => {
-                const point = edge.a.map((value, axis) => value + (edge.b[axis] - value) * t)
-                return boundary_edges.some(other => other != edge && point_on_segment(point, other.a, other.b) < 1e-5)
-            })
-            if (!covered) boundary++
+        for (const edge of edges.values()) {
+            if (edge.count != 2 || edge.forward != 1) boundary++
         }
         return {volume, min, max, boundary, triangles: triangles.length}
     }

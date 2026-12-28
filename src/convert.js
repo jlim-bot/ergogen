@@ -73,27 +73,67 @@ exports.jscad_to_stl = script => {
     const rotate = (angles, solid) => solid.rotateX(angles[0]).rotateY(angles[1]).rotateZ(angles[2])
     const solid = new Function('CSG', 'CAG', 'translate', 'rotate', `${script}\nreturn main();`)(CSG, CAG, translate, rotate)
     const fmt = n => n.toFixed(9).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
-    const lines = ['solid ergogen']
-    for (const polygon of solid.polygons) {
-        const positions = polygon.vertices.map(vertex => vertex.pos)
-        for (let index = 1; index < positions.length - 1; index++) {
-            const a = positions[0]
-            const b = positions[index]
-            const c = positions[index + 1]
-            const nx = (b.y - a.y) * (c.z - a.z) - (b.z - a.z) * (c.y - a.y)
-            const ny = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z)
-            const nz = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
-            const inv = 1 / (Math.hypot(nx, ny, nz) + 1e-12)
-            lines.push(
-                `facet normal ${fmt(nx * inv)} ${fmt(ny * inv)} ${fmt(nz * inv)}`,
-                'outer loop',
-                `vertex ${fmt(a.x)} ${fmt(a.y)} ${fmt(a.z)}`,
-                `vertex ${fmt(b.x)} ${fmt(b.y)} ${fmt(b.z)}`,
-                `vertex ${fmt(c.x)} ${fmt(c.y)} ${fmt(c.z)}`,
-                'endloop',
-                'endfacet'
-            )
+    // CSG booleans leave vertices of one face lying on edges of another. Split those
+    // edges before triangulating, or the STL has T-junctions that checkers call open.
+    const polygons = solid.polygons.map(polygon => polygon.vertices.map(vertex => [vertex.pos.x, vertex.pos.y, vertex.pos.z]))
+    const vertices = polygons.flat()
+    const triangles = []
+    for (const loop of polygons) {
+        const ring = []
+        for (let edge = 0; edge < loop.length; edge++) {
+            const start = loop[edge]
+            const end = loop[(edge + 1) % loop.length]
+            ring.push(start)
+            const span = [end[0] - start[0], end[1] - start[1], end[2] - start[2]]
+            const span2 = span[0] * span[0] + span[1] * span[1] + span[2] * span[2]
+            const hits = []
+            for (const point of vertices) {
+                const offset = [point[0] - start[0], point[1] - start[1], point[2] - start[2]]
+                const along = (offset[0] * span[0] + offset[1] * span[1] + offset[2] * span[2]) / span2
+                if (along <= 1e-9 || along >= 1 - 1e-9) continue
+                const dx = start[0] + span[0] * along - point[0]
+                const dy = start[1] + span[1] * along - point[1]
+                const dz = start[2] + span[2] * along - point[2]
+                if (dx * dx + dy * dy + dz * dz <= 1e-10) hits.push([along, point])
+            }
+            hits.sort((left, right) => left[0] - right[0])
+            let previous = -1
+            for (const [along, point] of hits) {
+                if (along - previous <= 1e-9) continue
+                previous = along
+                ring.push(point)
+            }
         }
+        let cx = 0, cy = 0, cz = 0
+        for (const point of ring) {
+            cx += point[0]
+            cy += point[1]
+            cz += point[2]
+        }
+        const center = [cx / ring.length, cy / ring.length, cz / ring.length]
+        for (let index = 0; index < ring.length; index++) {
+            const a = ring[index]
+            const b = ring[(index + 1) % ring.length]
+            const ux = a[0] - center[0], uy = a[1] - center[1], uz = a[2] - center[2]
+            const vx = b[0] - center[0], vy = b[1] - center[1], vz = b[2] - center[2]
+            const nx = uy * vz - uz * vy
+            const ny = uz * vx - ux * vz
+            const nz = ux * vy - uy * vx
+            triangles.push([center, a, b, nx, ny, nz])
+        }
+    }
+    const lines = ['solid ergogen']
+    for (const [a, b, c, nx, ny, nz] of triangles) {
+        const inv = 1 / Math.hypot(nx, ny, nz)
+        lines.push(
+            `facet normal ${fmt(nx * inv)} ${fmt(ny * inv)} ${fmt(nz * inv)}`,
+            'outer loop',
+            `vertex ${fmt(a[0])} ${fmt(a[1])} ${fmt(a[2])}`,
+            `vertex ${fmt(b[0])} ${fmt(b[1])} ${fmt(b[2])}`,
+            `vertex ${fmt(c[0])} ${fmt(c[1])} ${fmt(c[2])}`,
+            'endloop',
+            'endfacet'
+        )
     }
     lines.push('endsolid ergogen')
     return lines.join('\n') + '\n'
