@@ -12,8 +12,6 @@ describe('Convert', function() {
     this.timeout(120000)
     this.slow(120000)
 
-    const near = (actual, expected, tolerance=1e-3) => actual.should.be.closeTo(expected, tolerance)
-
     // the svg path is shifted into a viewBox and then read back by the svg importer,
     // which mirrors y, so a dxf point lands at (x - minX, y - maxY)
     const model_point = (point, low, high) => [point[0] - low[0], point[1] - high[1]]
@@ -108,14 +106,14 @@ describe('Convert', function() {
         const drawn = drawing(svg)
         // the stray header line at (100, 100) is not part of the drawing
         drawn.view.should.have.length(4)
-        near(drawn.view[0], 0, 1e-6)
-        near(drawn.view[1], 0, 1e-6)
-        near(drawn.view[2], 30, 1e-3)
-        near(drawn.view[3], 20, 1e-3)
-        near(drawn.width, 30, 1e-3)
-        near(drawn.height, 20, 1e-3)
-        near(drawn.width, drawn.view[2], 1e-6)
-        near(drawn.height, drawn.view[3], 1e-6)
+        drawn.view[0].should.be.closeTo(0, 1e-6)
+        drawn.view[1].should.be.closeTo(0, 1e-6)
+        drawn.view[2].should.be.closeTo(30, 1e-3)
+        drawn.view[3].should.be.closeTo(20, 1e-3)
+        drawn.width.should.be.closeTo(30, 1e-3)
+        drawn.height.should.be.closeTo(20, 1e-3)
+        drawn.width.should.be.closeTo(drawn.view[2], 1e-6)
+        drawn.height.should.be.closeTo(drawn.view[3], 1e-6)
 
         const low = [0, 0]
         const high = [30, 20]
@@ -152,57 +150,36 @@ describe('Convert', function() {
         const arc = (start, end) => convert.dxf_to_svg(dxf([
             {type: 'ARC', center: [0, 0], radius: 10, start, end}
         ]))
-        const sweep_of = (start, end) => {
-            let sweep = end - start
-            while (sweep <= 1e-9) sweep += 360
-            while (sweep > 360) sweep -= 360
-            return sweep >= 360 - 1e-9 ? 360 : sweep
-        }
-        const arc_bounds = (start, end) => {
-            const sweep = sweep_of(start, end)
-            const points = []
-            const base = ((start % 360) + 360) % 360
-            for (const card of [0, 90, 180, 270]) {
-                let delta = card - base
-                if (delta < 0) delta += 360
-                if (delta <= sweep + 1e-9) points.push(around([0, 0], 10, card))
-            }
-            points.push(around([0, 0], 10, start), around([0, 0], 10, start + sweep))
-            const xs = points.map(point => point[0])
-            const ys = points.map(point => point[1])
-            return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]]
-        }
-        const check = (start, end, on_angle, off_angle) => {
+        const check = (start, end, on_angle, off_angle, low, high) => {
             const drawn = drawing(arc(start, end))
-            const [low, high] = arc_bounds(start, end)
             lies_on(drawn.model, model_point(around([0, 0], 10, on_angle), low, high), 0.05).should.equal(true)
             lies_on(drawn.model, model_point(around([0, 0], 10, off_angle), low, high), 0.05).should.equal(false)
-            near(drawn.view[0], 0, 1e-6)
-            near(drawn.view[1], 0, 1e-6)
-            near(drawn.view[2], high[0] - low[0], 1e-3)
-            near(drawn.view[3], high[1] - low[1], 1e-3)
-            near(drawn.width, drawn.view[2], 1e-6)
-            near(drawn.height, drawn.view[3], 1e-6)
+            drawn.view[0].should.be.closeTo(0, 1e-6)
+            drawn.view[1].should.be.closeTo(0, 1e-6)
+            drawn.view[2].should.be.closeTo(high[0] - low[0], 1e-3)
+            drawn.view[3].should.be.closeTo(high[1] - low[1], 1e-3)
+            drawn.width.should.be.closeTo(drawn.view[2], 1e-6)
+            drawn.height.should.be.closeTo(drawn.view[3], 1e-6)
         }
-        // 90 degrees, the minor side of the circle
-        check(0, 90, 45, 225)
+        // 90 degrees, the minor side of the circle: from (10, 0) to (0, 10)
+        check(0, 90, 45, 225, [0, 0], [10, 10])
         // end angle wraps past 0; the short arc still passes through 0 and not through 180
-        check(350, 10, 0, 180)
-        // a stated sweep longer than a full turn is the remaining partial arc
-        check(10, 400, 25, 180)
+        check(350, 10, 0, 180, [9.848078, -1.736482], [10, 1.736482])
+        // a stated sweep longer than a full turn is the remaining partial arc, 10° to 40°
+        check(10, 400, 25, 180, [7.660444, 1.736482], [9.848078, 6.427876])
         // a turn that closes is a circle, and every cardinal of it is drawn
         const circle = drawing(arc(15, 15))
         for (const angle of [0, 90, 180, 270]) {
             lies_on(circle.model, model_point(around([0, 0], 10, angle), [-10, -10], [10, 10]), 0.05).should.equal(true)
         }
-        near(circle.view[2], 20, 1e-3)
-        near(circle.view[3], 20, 1e-3)
+        circle.view[2].should.be.closeTo(20, 1e-3)
+        circle.view[3].should.be.closeTo(20, 1e-3)
         // an explicit circle entity, not only a full-turn arc
         const explicit = drawing(convert.dxf_to_svg(dxf([
             {type: 'CIRCLE', center: [5, -2], radius: 3}
         ])))
-        near(explicit.view[2], 6, 1e-3)
-        near(explicit.view[3], 6, 1e-3)
+        explicit.view[2].should.be.closeTo(6, 1e-3)
+        explicit.view[3].should.be.closeTo(6, 1e-3)
         lies_on(explicit.model, model_point([8, -2], [2, -5], [8, 1]), 0.05).should.equal(true)
         lies_on(explicit.model, model_point([5, -2], [2, -5], [8, 1]), 0.05).should.equal(false)
     })
@@ -230,19 +207,19 @@ describe('Convert', function() {
         const curve = result.outlines.curve.svg.match(/Q\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)/)
         should.exist(curve)
         const [control_x, control_y, end_x, end_y] = curve.slice(1).map(Number)
-        near(control_x, 10, 1e-3)
-        near(control_y, -10, 1e-3)
-        near(end_x, 20, 1e-3)
-        near(end_y, 10, 1e-3)
+        control_x.should.be.closeTo(10, 1e-3)
+        control_y.should.be.closeTo(-10, 1e-3)
+        end_x.should.be.closeTo(20, 1e-3)
+        end_y.should.be.closeTo(10, 1e-3)
         result.outlines.curve.dxf.should.contain('ARC')
     })
 
     const semicircle = svg => {
         const drawn = drawing(svg)
-        near(drawn.view[2], 19, 1e-2)
-        near(drawn.view[3], 9.5, 1e-2)
-        near(drawn.width, drawn.view[2], 1e-3)
-        near(drawn.height, drawn.view[3], 1e-3)
+        drawn.view[2].should.be.closeTo(19, 1e-2)
+        drawn.view[3].should.be.closeTo(9.5, 1e-2)
+        drawn.width.should.be.closeTo(drawn.view[2], 1e-3)
+        drawn.height.should.be.closeTo(drawn.view[3], 1e-3)
         const low = [-9.5, 9.5]
         const high = [9.5, 19]
         lies_on(drawn.model, model_point([0, 19], low, high), 0.05).should.equal(true)
@@ -295,13 +272,15 @@ describe('Convert', function() {
         const edges = new Map()
         const written = []
         for (const line of text.match(/vertex\s+\S+\s+\S+\s+\S+/g)) written.push(line.trim().split(/\s+/).slice(1))
-        const add_edge = (a, b) => {
+        const add_edge = (a, b, na, nb) => {
             const ka = a.join(' ')
             const kb = b.join(' ')
             const key = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`
-            const edge = edges.get(key) || {count: 0, forward: 0}
+            const edge = edges.get(key) || {count: 0, forward: 0, span: Infinity}
             edge.count++
             if (ka < kb) edge.forward++
+            const span = Math.hypot(na[0] - nb[0], na[1] - nb[1], na[2] - nb[2])
+            if (span < edge.span) edge.span = span
             edges.set(key, edge)
         }
         triangles.forEach(([a, b, c], index) => {
@@ -313,15 +292,15 @@ describe('Convert', function() {
                 }
             }
             const tokens = [written[index * 3], written[index * 3 + 1], written[index * 3 + 2]]
-            add_edge(tokens[0], tokens[1])
-            add_edge(tokens[1], tokens[2])
-            add_edge(tokens[2], tokens[0])
+            add_edge(tokens[0], tokens[1], a, b)
+            add_edge(tokens[1], tokens[2], b, c)
+            add_edge(tokens[2], tokens[0], c, a)
         })
         // every edge of a closed manifold is shared by two triangles, traversed in opposite directions.
         // "-0" is a different token from "0", so a negative zero left in the file is an open edge.
         let boundary = (text.match(/(?:^|\s)-0(?![.\d])/g) || []).length
         for (const edge of edges.values()) {
-            if (edge.count != 2 || edge.forward != 1) boundary++
+            if (edge.count != 2 || edge.forward != 1 || edge.span < 1e-5) boundary++
         }
         return {volume, min, max, boundary, triangles: triangles.length}
     }
@@ -351,8 +330,8 @@ describe('Convert', function() {
 
     const bounds_near = (solid, min, max, tolerance=1e-6) => {
         for (let axis = 0; axis < 3; axis++) {
-            near(solid.min[axis], min[axis], tolerance)
-            near(solid.max[axis], max[axis], tolerance)
+            solid.min[axis].should.be.closeTo(min[axis], tolerance)
+            solid.max[axis].should.be.closeTo(max[axis], tolerance)
         }
     }
 
@@ -369,9 +348,9 @@ describe('Convert', function() {
         result.cases.cube.jscad.should.equal(quiet.cases.cube.jscad)
         const solid = mesh(result.cases.cube.stl)
         bounds_near(solid, [-2.5, -2.5, 0], [2.5, 2.5, 5])
-        near(solid.volume, 125, 1e-6)
+        solid.volume.should.be.closeTo(125, 1e-6)
         solid.boundary.should.equal(0)
-        solid.triangles.should.be.above(0)
+        solid.triangles.should.equal(12)
         inside(read_stl(result.cases.cube.stl), [0, 0, 2.5]).should.equal(true)
         inside(read_stl(result.cases.cube.stl), [0, 0, 6]).should.equal(false)
 
@@ -383,7 +362,7 @@ describe('Convert', function() {
         }, {stl: true})
         const box = mesh(hidden.cases._box.stl)
         bounds_near(box, [-2, -2, 0], [2, 2, 2])
-        near(box.volume, 32, 1e-6)
+        box.volume.should.be.closeTo(32, 1e-6)
         box.boundary.should.equal(0)
     })
 
@@ -411,10 +390,10 @@ describe('Convert', function() {
         plain.cases.shell.jscad.should.equal(result.cases.shell.jscad)
 
         const drawn = drawing(result.outlines.panel.svg)
-        near(drawn.view[2], 40, 1e-3)
-        near(drawn.view[3], 20, 1e-3)
-        near(drawn.width, 40, 1e-3)
-        near(drawn.height, 20, 1e-3)
+        drawn.view[2].should.be.closeTo(40, 1e-3)
+        drawn.view[3].should.be.closeTo(20, 1e-3)
+        drawn.width.should.be.closeTo(40, 1e-3)
+        drawn.height.should.be.closeTo(20, 1e-3)
         const low = [-20, -10]
         const high = [20, 10]
         const on = point => lies_on(drawn.model, model_point(point, low, high), 0.03).should.equal(true)
@@ -430,7 +409,7 @@ describe('Convert', function() {
         const shell = mesh(result.cases.shell.stl)
         bounds_near(shell, [-20, -10, 0], [20, 10, 4], 1e-4)
         const expected_volume = 4 * (700 + 9 * Math.PI)
-        near(shell.volume, expected_volume, expected_volume * 0.01)
+        shell.volume.should.be.closeTo(expected_volume, expected_volume * 0.01)
         shell.boundary.should.equal(0)
         const shell_tris = read_stl(result.cases.shell.stl)
         inside(shell_tris, [0, 7, 2]).should.equal(true)
@@ -440,7 +419,7 @@ describe('Convert', function() {
         // the peg is a z cylinder rotated 90 degrees about x, then shifted by [0, 4, 4]
         const peg = mesh(result.cases.peg.stl)
         bounds_near(peg, [-3, -4, 1], [3, 4, 7], 1e-4)
-        near(peg.volume, Math.PI * 9 * 8, Math.PI * 9 * 8 * 0.01)
+        peg.volume.should.be.closeTo(Math.PI * 9 * 8, Math.PI * 9 * 8 * 0.01)
         peg.boundary.should.equal(0)
         const peg_tris = read_stl(result.cases.peg.stl)
         inside(peg_tris, [0, 0, 4]).should.equal(true)
@@ -452,15 +431,15 @@ describe('Convert', function() {
         const result = await ergogen.process(operations, {stl: true})
         const combination = mesh(result.cases.combination.stl)
         bounds_near(combination, [-4, -4, 0], [4, 4, 7], 1e-4)
-        near(combination.volume, 146.128, 0.01)
+        combination.volume.should.be.closeTo(146.128, 0.01)
         combination.boundary.should.equal(0)
         const combo = mesh(convert.jscad_to_stl(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'combo.jscad'), 'utf8')))
         bounds_near(combo, [0, 0, 0], [20, 10, 5], 1e-4)
-        near(combo.volume, 520.875, 0.01)
+        combo.volume.should.be.closeTo(520.875, 0.01)
         combo.boundary.should.equal(0)
         const plate = mesh(convert.jscad_to_stl(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'plate.jscad'), 'utf8')))
         bounds_near(plate, [-26.894, -19.96, 0], [145.221, 97.243, 3], 1e-3)
-        near(plate.volume, 23052.321, 0.01)
+        plate.volume.should.be.closeTo(23052.321, 0.01)
         plate.boundary.should.equal(0)
     })
 })

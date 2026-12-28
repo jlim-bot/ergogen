@@ -73,10 +73,50 @@ exports.jscad_to_stl = script => {
     const rotate = (angles, solid) => solid.rotateX(angles[0]).rotateY(angles[1]).rotateZ(angles[2])
     const solid = new Function('CSG', 'CAG', 'translate', 'rotate', `${script}\nreturn main();`)(CSG, CAG, translate, rotate)
     const fmt = n => (Object.is(n, -0) ? 0 : n).toFixed(9).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace(/^-0$/, '0')
-    const quant = n => Math.round(n * 1e6) / 1e6
-    // weld first, so coordinates that will be written the same way are already one vertex
-    const polygons = solid.polygons.map(polygon => polygon.vertices.map(vertex => [quant(vertex.pos.x), quant(vertex.pos.y), quant(vertex.pos.z)]))
+    const polygons = solid.polygons.map(polygon => polygon.vertices.map(vertex => [vertex.pos.x, vertex.pos.y, vertex.pos.z]))
     const vertices = polygons.flat()
+    // copies of one vertex can fall on opposite sides of a 1e-6 rounding boundary.
+    // join any that are still within 1e-6, which is well under the plate's shortest real edge.
+    const placed = vertices.map(point => point.slice())
+    const parent = placed.map((_, index) => index)
+    const find = index => {
+        while (parent[index] != index) {
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        }
+        return index
+    }
+    const welds = new Map()
+    placed.forEach((point, index) => {
+        const key = Math.floor(point[0]) + ':' + Math.floor(point[1]) + ':' + Math.floor(point[2])
+        const list = welds.get(key)
+        if (list) list.push(index)
+        else welds.set(key, [index])
+    })
+    for (let index = 0; index < placed.length; index++) {
+        const point = placed[index]
+        const x = Math.floor(point[0]), y = Math.floor(point[1]), z = Math.floor(point[2])
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dz = -1; dz <= 1; dz++) {
+                    const list = welds.get((x + dx) + ':' + (y + dy) + ':' + (z + dz))
+                    if (!list) continue
+                    for (const other of list) {
+                        if (other <= index) continue
+                        const mate = placed[other]
+                        const ox = point[0] - mate[0], oy = point[1] - mate[1], oz = point[2] - mate[2]
+                        if (ox * ox + oy * oy + oz * oz <= 1e-12) parent[find(other)] = find(index)
+                    }
+                }
+            }
+        }
+    }
+    for (let index = 0; index < vertices.length; index++) {
+        const root = placed[find(index)]
+        vertices[index][0] = Math.round(root[0] * 1e6) / 1e6
+        vertices[index][1] = Math.round(root[1] * 1e6) / 1e6
+        vertices[index][2] = Math.round(root[2] * 1e6) / 1e6
+    }
     const span_of = (start, end) => {
         const span = [end[0] - start[0], end[1] - start[1], end[2] - start[2]]
         return {span, span2: span[0] * span[0] + span[1] * span[1] + span[2] * span[2]}
@@ -190,17 +230,13 @@ exports.jscad_to_stl = script => {
         for (const triangle of clip(split_loop(face.triangle, 1e-10))) refined.push({index: face.index, triangle})
     }
     faces = refined
-    const edge_key = (a, b) => {
-        const ka = a.join(',')
-        const kb = b.join(',')
-        return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`
-    }
     const bad_edges = list => {
         const edges = new Map()
         for (const face of list) {
             const [a, b, c] = face.triangle
             for (const [u, v] of [[a, b], [b, c], [c, a]]) {
-                const key = edge_key(u, v)
+                const ka = u.join(','), kb = v.join(',')
+                const key = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`
                 const edge = edges.get(key) || {count: 0, owners: new Set()}
                 edge.count++
                 edge.owners.add(face)
