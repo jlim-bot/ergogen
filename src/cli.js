@@ -113,6 +113,15 @@ if (!fs.existsSync(config_file)) {
     process.exit(2)
 }
 
+if (config_file.endsWith('.dxf')) {
+    const svg = ergogen.dxf_to_svg(fs.readFileSync(config_file).toString())
+    fs.mkdirpSync(args.o)
+    fs.writeFileSync(path.join(args.o, path.basename(config_file, '.dxf') + '.svg'), svg)
+    console.log('Done.')
+    console.log()
+    return
+}
+
 let config_text = ''
 let injections = []
 

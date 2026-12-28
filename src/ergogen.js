@@ -121,5 +121,6 @@ const inject = (type, name, value) => {
 module.exports = {
     version,
     process,
-    inject
+    inject,
+    dxf_to_svg: convert.dxf_to_svg
 }

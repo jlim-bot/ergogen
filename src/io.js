@@ -5,7 +5,6 @@ const u = require('./utils')
 const a = require('./assert')
 const kle = require('./kle')
 const svg_lib = require('./svg')
-const convert = require('./convert')
 
 const package_json = require('../package.json')
 
@@ -132,7 +131,7 @@ exports.twodee = (model, options) => {
         result.yaml = assembly
     }
     if (debug || svg) {
-        result.svg = convert.dxf_to_svg(result.dxf)
+        result.svg = makerjs.exporter.toSVG(assembly)
     }
     return result
 }

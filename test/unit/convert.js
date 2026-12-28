@@ -1,3 +1,7 @@
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const {execFileSync} = require('child_process')
 const m = require('makerjs')
 const convert = require('../../src/convert')
 const ergogen = require('../../src/ergogen')
@@ -207,6 +211,56 @@ describe('Convert', function() {
         svg.should.match(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg">/)
         svg.should.not.match(/<path/)
         svg.should.match(/<\/svg>$/)
+    })
+
+    it('keeps a bezier in the normal svg export', async function() {
+        // quadratic from (0, 0) through control (10, 20) to (20, 0), closed by a line
+        const result = await ergogen.process({
+            points: {zones: {matrix: {}}},
+            outlines: {curve: [{
+                what: 'path',
+                where: true,
+                segments: [
+                    {type: 'bezier', points: [{shift: [0, 0]}, {shift: [10, 20]}, {shift: [10, -20]}]},
+                    {type: 'line', points: [{shift: [-20, 0]}]}
+                ]
+            }]}
+        }, {svg: true})
+        const curve = result.outlines.curve.svg.match(/Q\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)/)
+        should.exist(curve)
+        const [control_x, control_y, end_x, end_y] = curve.slice(1).map(Number)
+        near(control_x, 10, 1e-3)
+        near(control_y, -10, 1e-3)
+        near(end_x, 20, 1e-3)
+        near(end_y, 10, 1e-3)
+        result.outlines.curve.dxf.should.contain('ARC')
+    })
+
+    const semicircle = svg => {
+        const drawn = drawing(svg)
+        near(drawn.view[2], 19, 1e-2)
+        near(drawn.view[3], 9.5, 1e-2)
+        near(drawn.width, drawn.view[2], 1e-3)
+        near(drawn.height, drawn.view[3], 1e-3)
+        const low = [-9.5, 9.5]
+        const high = [9.5, 19]
+        lies_on(drawn.model, model_point([0, 19], low, high), 0.05).should.equal(true)
+        lies_on(drawn.model, model_point([9.5, 9.5], low, high), 0.05).should.equal(true)
+        lies_on(drawn.model, model_point([-9.5, 9.5], low, high), 0.05).should.equal(true)
+        lies_on(drawn.model, model_point([0, 14], low, high), 0.05).should.equal(false)
+    }
+
+    it('converts a dxf file to svg', function() {
+        const dxf_path = path.join(__dirname, '..', 'outlines', 'path___outlines_arc_dxf.dxf')
+        const from_file = ergogen.dxf_to_svg(fs.readFileSync(dxf_path, 'utf8'))
+        semicircle(from_file)
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ergogen-dxf-'))
+        execFileSync(process.execPath, [
+            path.join(__dirname, '..', '..', 'src', 'cli.js'),
+            dxf_path,
+            '-o', dir
+        ], {cwd: path.join(__dirname, '..', '..')})
+        semicircle(fs.readFileSync(path.join(dir, 'path___outlines_arc_dxf.svg'), 'utf8'))
     })
 
     const read_stl = text => {
