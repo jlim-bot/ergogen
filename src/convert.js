@@ -65,9 +65,10 @@ exports.dxf_to_svg = dxf => {
 }
 
 // the case script is the OpenJSCAD program makerjs emitted (CSG.Path2D, CAG.circle,
-// extrude, and the boolean and transform calls ergogen adds). @jscad/csg is that runtime.
+// extrude, and the boolean and transform calls ergogen adds). vendor/jscad-csg.js is
+// @jscad/csg 0.7.0 packed into one file, which is that runtime.
 exports.jscad_to_stl = script => {
-    const {CSG, CAG} = require('@jscad/csg')
+    const {CSG, CAG} = require('../vendor/jscad-csg')
     const translate = (vector, solid) => solid.translate(vector)
     const rotate = (angles, solid) => solid.rotateX(angles[0]).rotateY(angles[1]).rotateZ(angles[2])
     const solid = new Function('CSG', 'CAG', 'translate', 'rotate', `${script}\nreturn main();`)(CSG, CAG, translate, rotate)
