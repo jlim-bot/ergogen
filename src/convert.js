@@ -76,6 +76,71 @@ exports.jscad_to_stl = script => {
     let solid = new Function('CSG', 'CAG', 'translate', 'rotate', `${script}\nreturn main();`)(CSG, CAG, translate, rotate).fixTJunctions()
     const loops_of = mesh => mesh.polygons.map(polygon => polygon.vertices.map(vertex => [round(vertex.pos.x), round(vertex.pos.y), round(vertex.pos.z)]))
     let polygons = loops_of(solid)
+    const vertices = polygons.flat()
+    // copies farther apart than rounding error but still one corner, as in the jittered case
+    const placed = vertices.map(point => point.slice())
+    const parent = placed.map((_, index) => index)
+    const find = index => {
+        while (parent[index] != index) {
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        }
+        return index
+    }
+    const cells = new Map()
+    placed.forEach((point, index) => {
+        const key = Math.floor(point[0]) + ':' + Math.floor(point[1]) + ':' + Math.floor(point[2])
+        const list = cells.get(key)
+        if (list) list.push(index)
+        else cells.set(key, [index])
+    })
+    for (let index = 0; index < placed.length; index++) {
+        const point = placed[index]
+        const x = Math.floor(point[0]), y = Math.floor(point[1]), z = Math.floor(point[2])
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dz = -1; dz <= 1; dz++) {
+                    const list = cells.get((x + dx) + ':' + (y + dy) + ':' + (z + dz))
+                    if (!list) continue
+                    for (const other of list) {
+                        if (other <= index) continue
+                        const mate = placed[other]
+                        const ox = point[0] - mate[0], oy = point[1] - mate[1], oz = point[2] - mate[2]
+                        if (ox * ox + oy * oy + oz * oz <= 4e-10) parent[find(other)] = find(index)
+                    }
+                }
+            }
+        }
+    }
+    for (let index = 0; index < vertices.length; index++) {
+        const root = placed[find(index)]
+        vertices[index][0] = root[0]
+        vertices[index][1] = root[1]
+        vertices[index][2] = root[2]
+    }
+    // a vertex that lies on the chord of its neighbors on every face is not a corner
+    const worst = new Map()
+    for (const loop of polygons) {
+        for (let index = 0; index < loop.length; index++) {
+            const point = loop[index]
+            const prev = loop[(index + loop.length - 1) % loop.length]
+            const next = loop[(index + 1) % loop.length]
+            const sx = next[0] - prev[0], sy = next[1] - prev[1], sz = next[2] - prev[2]
+            const span2 = sx * sx + sy * sy + sz * sz
+            const along = ((point[0] - prev[0]) * sx + (point[1] - prev[1]) * sy + (point[2] - prev[2]) * sz) / span2
+            let distance = Infinity
+            if (along > 1e-8 && along < 1 - 1e-8) {
+                const dx = prev[0] + sx * along - point[0]
+                const dy = prev[1] + sy * along - point[1]
+                const dz = prev[2] + sz * along - point[2]
+                distance = Math.hypot(dx, dy, dz)
+            }
+            const id = point.join(',')
+            const prior = worst.get(id)
+            if (prior == null || distance > prior) worst.set(id, distance)
+        }
+    }
+    polygons = polygons.map(loop => loop.filter(point => !(worst.get(point.join(',')) < 1e-5)))
     let buckets = new Map()
     const index_vertices = points => {
         buckets = new Map()
@@ -100,9 +165,10 @@ exports.jscad_to_stl = script => {
             const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2]
             const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]
             const dot = nx * (uy * vz - uz * vy) + ny * (uz * vx - ux * vz) + nz * (ux * vy - uy * vx)
-            return dot > 1e-8 * Math.hypot(nx, ny, nz)
+            // a turn of numerical noise is still this face; a clearly opposite turn is not
+            return dot > -1e-8 * Math.hypot(nx, ny, nz)
         }
-        const through_vertex = (start, end) => {
+        const through_vertex = (start, end, tip) => {
             const sx = end[0] - start[0], sy = end[1] - start[1], sz = end[2] - start[2]
             const span2 = sx * sx + sy * sy + sz * sz
             const x0 = Math.floor(Math.min(start[0], end[0]) - 1e-4)
@@ -117,7 +183,7 @@ exports.jscad_to_stl = script => {
                         const list = buckets.get(x + ':' + y + ':' + z)
                         if (!list) continue
                         for (const point of list) {
-                            if (point == start || point == end) continue
+                            if (point == start || point == end || point == tip) continue
                             const along = ((point[0] - start[0]) * sx + (point[1] - start[1]) * sy + (point[2] - start[2]) * sz) / span2
                             if (along <= 1e-8 || along >= 1 - 1e-8) continue
                             const dx = start[0] + sx * along - point[0]
@@ -139,7 +205,7 @@ exports.jscad_to_stl = script => {
                 const a = verts[(index + verts.length - 1) % verts.length]
                 const b = verts[index]
                 const c = verts[(index + 1) % verts.length]
-                if (!winding(a, b, c) || through_vertex(a, c)) continue
+                if (!winding(a, b, c) || through_vertex(a, c, b)) continue
                 tris.push([a, b, c])
                 verts.splice(index, 1)
                 break
