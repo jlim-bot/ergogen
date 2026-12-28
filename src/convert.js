@@ -71,7 +71,7 @@ exports.jscad_to_stl = script => {
     const {CSG, CAG} = require('../vendor/jscad-csg')
     const translate = (vector, solid) => solid.translate(vector)
     const rotate = (angles, solid) => solid.rotateX(angles[0]).rotateY(angles[1]).rotateZ(angles[2])
-    const solid = new Function('CSG', 'CAG', 'translate', 'rotate', `${script}\nreturn main();`)(CSG, CAG, translate, rotate)
+    const solid = new Function('CSG', 'CAG', 'translate', 'rotate', `${script}\nreturn main();`)(CSG, CAG, translate, rotate).fixTJunctions()
     const fmt = n => (Object.is(n, -0) ? 0 : n).toFixed(9).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace(/^-0$/, '0')
     const polygons = solid.polygons.map(polygon => polygon.vertices.map(vertex => [vertex.pos.x, vertex.pos.y, vertex.pos.z]))
     const vertices = polygons.flat()
@@ -162,7 +162,12 @@ exports.jscad_to_stl = script => {
         return found
     }
     // a vertex of one face often lies on an edge of another; put it on that edge
-    const split_loop = (loop, limit) => {
+    const neighbors = new Map()
+    const corners = polygons.map(loop => new Set(loop.map(point => point.join(','))))
+    polygons.forEach((loop, index) => loop.forEach((point, vertex) => {
+        neighbors.set(point, [index, loop[(vertex + loop.length - 1) % loop.length], loop[(vertex + 1) % loop.length]])
+    }))
+    const split_loop = (loop, limit, face) => {
         const ring = []
         for (let edge = 0; edge < loop.length; edge++) {
             const start = loop[edge]
@@ -171,6 +176,11 @@ exports.jscad_to_stl = script => {
             const {span, span2} = span_of(start, end)
             const hits = []
             for (const point of nearby(start, end)) {
+                const place = neighbors.get(point)
+                // a corner of this same face already has its boundary edges; only pull it onto a diagonal that skipped it.
+                // a copy of that corner owned by another face is the same point, not a new T-junction.
+                if (place[0] == face && !((place[1] == start && place[2] == end) || (place[1] == end && place[2] == start))) continue
+                if (place[0] != face && corners[face].has(point.join(','))) continue
                 const along = along_point(point, start, span, span2, limit)
                 if (along != null) hits.push([along, point])
             }
@@ -222,12 +232,12 @@ exports.jscad_to_stl = script => {
     }
     let faces = []
     polygons.forEach((loop, index) => {
-        for (const triangle of clip(split_loop(loop, 1e-10))) faces.push({index, triangle})
+        for (const triangle of clip(loop)) faces.push({index, triangle})
     })
-    // diagonals from clipping can still pass through a vertex; split those too
+    // a diagonal from clipping can still pass through a vertex; split those
     const refined = []
     for (const face of faces) {
-        for (const triangle of clip(split_loop(face.triangle, 1e-10))) refined.push({index: face.index, triangle})
+        for (const triangle of clip(split_loop(face.triangle, 1e-10, face.index))) refined.push({index: face.index, triangle})
     }
     faces = refined
     const bad_edges = list => {
