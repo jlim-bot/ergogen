@@ -255,12 +255,15 @@ describe('Convert', function() {
         const from_file = ergogen.dxf_to_svg(fs.readFileSync(dxf_path, 'utf8'))
         semicircle(from_file)
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ergogen-dxf-'))
-        execFileSync(process.execPath, [
-            path.join(__dirname, '..', '..', 'src', 'cli.js'),
-            dxf_path,
-            '-o', dir
-        ], {cwd: path.join(__dirname, '..', '..')})
-        semicircle(fs.readFileSync(path.join(dir, 'path___outlines_arc_dxf.svg'), 'utf8'))
+        const cli = path.join(__dirname, '..', '..', 'src', 'cli.js')
+        const svg_path = path.join(dir, 'path___outlines_arc_dxf.svg')
+        execFileSync(process.execPath, [cli, dxf_path, '-o', dir], {cwd: path.join(__dirname, '..', '..')})
+        semicircle(fs.readFileSync(svg_path, 'utf8'))
+        const stale = path.join(dir, 'stale.txt')
+        fs.writeFileSync(stale, 'leftover')
+        execFileSync(process.execPath, [cli, dxf_path, '-o', dir, '--clean'], {cwd: path.join(__dirname, '..', '..')})
+        fs.existsSync(stale).should.equal(false)
+        semicircle(fs.readFileSync(svg_path, 'utf8'))
     })
 
     const read_stl = text => {

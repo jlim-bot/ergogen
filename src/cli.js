@@ -115,6 +115,10 @@ if (!fs.existsSync(config_file)) {
 
 if (config_file.endsWith('.dxf')) {
     const svg = ergogen.dxf_to_svg(fs.readFileSync(config_file).toString())
+    if (args.clean) {
+        console.log('Cleaning output folder...')
+        fs.emptyDirSync(args.o)
+    }
     fs.mkdirpSync(args.o)
     fs.writeFileSync(path.join(args.o, path.basename(config_file, '.dxf') + '.svg'), svg)
     console.log('Done.')
