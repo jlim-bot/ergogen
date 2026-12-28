@@ -40,6 +40,12 @@ const args = yargs(hideBin(process.argv))
         describe: 'Generate SVG outputs',
         type: 'boolean'
     })
+    .option('stl', {
+        alias: 'generate-stl',
+        default: false,
+        describe: 'Generate STL outputs from case models',
+        type: 'boolean'
+    })
     .argv
 
 // greetings
@@ -142,7 +148,8 @@ try {
         config_text,
         {
             debug: args['debug'],
-            svg: args['svg']
+            svg: args['svg'],
+            stl: args['stl']
         },
         s => console.log(s)
     )
@@ -173,7 +180,7 @@ const composite = (data, rel) => {
         fs.mkdirpSync(path.dirname(abs))
         fs.writeFileSync(abs + '.yaml', yamldump(data.yaml))
     }
-    for (const format of ['svg', 'dxf', 'jscad']) {
+    for (const format of ['svg', 'dxf', 'jscad', 'stl']) {
         if (data[format]) {
             fs.mkdirpSync(path.dirname(abs))
             fs.writeFileSync(abs + '.' + format, data[format])

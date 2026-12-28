@@ -431,10 +431,7 @@ describe('SVG', function() {
 
     it('bundled build execution', async function() {
         const rollup = require('rollup')
-        const json = require('@rollup/plugin-json')
-        const commonjs = require('@rollup/plugin-commonjs')
         const config = await build_config()
-        const plugin = await build_plugin()
         const ergogen_path = path.join(__dirname, '..', '..', 'src', 'ergogen.js')
         const entries = {
             'cjs_entry.js': `const ergogen = require(${JSON.stringify(ergogen_path)})\n` +
@@ -452,7 +449,7 @@ describe('SVG', function() {
                 resolveId: source => source == entry ? id : null,
                 load: source => source == id ? code : null
             }
-            const bundle = await rollup.rollup({input: entry, external: config.external, plugins: [virtual, plugin, json(), commonjs()]})
+            const bundle = await rollup.rollup({input: entry, external: config.external, plugins: [virtual, ...config.plugins]})
             const {output} = await bundle.generate({...config.output, file: undefined})
             await bundle.close()
 
@@ -472,6 +469,23 @@ describe('SVG', function() {
                 {low: [0, -6.7], high: [14.2, 0], chains: 1},
                 {low: [19, -6.7], high: [33.2, 0], chains: 1},
             ], entry)
+            // the bundled runtime can execute a generated case script and emit its mesh
+            const cube = await root.ergogen.process({
+                points: {zones: {matrix: {}}},
+                outlines: {square: [{what: 'rectangle', where: true, size: [5, 5]}]},
+                cases: {cube: [{name: 'square', extrude: 5}]}
+            }, {stl: true})
+            const verts = cube.cases.cube.stl.match(/vertex .+/g).map(line => line.trim().split(/\s+/).slice(1).map(Number))
+            const min = [Infinity, Infinity, Infinity]
+            const max = min.map(value => -value)
+            for (const point of verts) {
+                for (let axis = 0; axis < 3; axis++) {
+                    min[axis] = Math.min(min[axis], point[axis])
+                    max[axis] = Math.max(max[axis], point[axis])
+                }
+            }
+            min.map(value => Number(value.toFixed(6))).should.deep.equal([-2.5, -2.5, 0], entry)
+            max.map(value => Number(value.toFixed(6))).should.deep.equal([2.5, 2.5, 5], entry)
         }
     })
 

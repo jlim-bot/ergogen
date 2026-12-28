@@ -1,0 +1,400 @@
+const m = require('makerjs')
+const convert = require('../../src/convert')
+const ergogen = require('../../src/ergogen')
+
+describe('Convert', function() {
+
+    this.timeout(120000)
+    this.slow(120000)
+
+    const near = (actual, expected, tolerance=1e-3) => actual.should.be.closeTo(expected, tolerance)
+
+    // the svg path is shifted into a viewBox and then read back by the svg importer,
+    // which mirrors y, so a dxf point lands at (x - minX, y - maxY)
+    const model_point = (point, low, high) => [point[0] - low[0], point[1] - high[1]]
+    // the same shift on the page, before that mirror: svg y grows downward
+    const page_point = (point, low, high) => [point[0] - low[0], high[1] - point[1]]
+
+    const drawing = svg => {
+        const view = svg.match(/viewBox="([^"]*)"/)
+        const width = svg.match(/\bwidth="([0-9.]+)mm"/)
+        const height = svg.match(/\bheight="([0-9.]+)mm"/)
+        const paths = [...svg.matchAll(/\bd="([^"]*)"/g)].map(match => match[1])
+        const model = paths.length ? m.importer.fromSVGPathData(paths.join(' ')) : {paths: {}}
+        return {
+            view: view ? view[1].split(/\s+/).map(Number) : null,
+            width: width ? Number(width[1]) : null,
+            height: height ? Number(height[1]) : null,
+            model
+        }
+    }
+
+    const lies_on = (model, point, tolerance) => {
+        const probe = new m.paths.Circle(point, tolerance)
+        let found = false
+        m.model.walk(model, {
+            onPath: walked => {
+                const hit = m.path.intersection(probe, walked.pathContext)
+                if (hit && hit.intersectionPoints && hit.intersectionPoints.length) found = true
+            }
+        })
+        return found
+    }
+
+    const dxf = entities => {
+        const body = ['0', 'SECTION', '2', 'ENTITIES']
+        for (const entity of entities) {
+            body.push('0', entity.type)
+            if (entity.type == 'LINE') {
+                body.push('10', entity.a[0], '20', entity.a[1], '11', entity.b[0], '21', entity.b[1])
+            } else if (entity.type == 'CIRCLE') {
+                body.push('10', entity.center[0], '20', entity.center[1], '40', entity.radius)
+            } else {
+                body.push(
+                    '10', entity.center[0], '20', entity.center[1], '40', entity.radius,
+                    '50', entity.start, '51', entity.end
+                )
+            }
+        }
+        body.push('0', 'ENDSEC', '0', 'EOF', '')
+        return body.join('\n')
+    }
+
+    it('turns dxf lines, arcs, circles and holes into svg', function() {
+        // a frame (outer rectangle, inner circle) plus a quarter arc and a line,
+        // with header noise and a line that is not in the entities section
+        const text = [
+            '2', 'ORPHAN',
+            '999', 'comment',
+            '0', 'SECTION',
+            '2', 'HEADER',
+            '9', '$INSUNITS',
+            '70', '4',
+            '0', 'LINE',
+            '10', '100', '20', '100', '11', '110', '21', '110',
+            '0', 'ENDSEC',
+            '0', 'SECTION',
+            '2', 'TABLES',
+            '0', 'TABLE',
+            '2', 'LTYPE',
+            '0', 'ENDTAB',
+            '0', 'ENDSEC',
+            '0', 'SECTION',
+            '2', 'ENTITIES',
+            '0', 'LINE',
+            '10', '0', '20', '0', '11', '30', '21', '0',
+            '0', 'LINE',
+            '10', '30', '20', '0', '11', '30', '21', '20',
+            '0', 'LINE',
+            '10', '30', '20', '20', '11', '0', '21', '20',
+            '0', 'LINE',
+            '10', '0', '20', '20', '11', '0', '21', '0',
+            '0', 'CIRCLE',
+            '10', '15', '20', '10', '40', '4',
+            '0', 'ARC',
+            '10', '0', '20', '0', '40', '10', '50', '0', '51', '90',
+            '0', 'TEXT',
+            '1', 'ignored',
+            '0', 'ENDSEC',
+            '0', 'EOF',
+            ''
+        ].join('\n')
+        const svg = convert.dxf_to_svg(text)
+        const drawn = drawing(svg)
+        // the stray header line at (100, 100) is not part of the drawing
+        drawn.view.should.have.length(4)
+        near(drawn.view[0], 0, 1e-6)
+        near(drawn.view[1], 0, 1e-6)
+        near(drawn.view[2], 30, 1e-3)
+        near(drawn.view[3], 20, 1e-3)
+        near(drawn.width, 30, 1e-3)
+        near(drawn.height, 20, 1e-3)
+        near(drawn.width, drawn.view[2], 1e-6)
+        near(drawn.height, drawn.view[3], 1e-6)
+
+        const low = [0, 0]
+        const high = [30, 20]
+        const on = point => lies_on(drawn.model, model_point(point, low, high), 0.02).should.equal(true)
+        const off = point => lies_on(drawn.model, model_point(point, low, high), 0.02).should.equal(false)
+        // rectangle
+        on([15, 0])
+        on([30, 10])
+        on([15, 20])
+        on([0, 10])
+        // the quarter arc bows toward the origin; the corner of its chord does not lie on it
+        on([10 * Math.cos(Math.PI / 4), 10 * Math.sin(Math.PI / 4)])
+        off([10, 10])
+        // hole: the circle is drawn, its centre is not
+        on([19, 10])
+        on([15, 14])
+        on([11, 10])
+        on([15, 6])
+        off([15, 10])
+        // a higher dxf y is higher on the page, so it has the smaller svg y
+        const bottom = page_point([0, 0], low, high)
+        const top = page_point([0, 20], low, high)
+        top[1].should.be.below(bottom[1])
+
+        // same bytes whether the dxf uses lf or crlf
+        convert.dxf_to_svg(text.replace(/\n/g, '\r\n')).should.equal(svg)
+    })
+
+    it('normalizes dxf arc sweeps', function() {
+        const around = (center, radius, angle) => [
+            center[0] + radius * Math.cos(angle * Math.PI / 180),
+            center[1] + radius * Math.sin(angle * Math.PI / 180)
+        ]
+        const arc = (start, end) => convert.dxf_to_svg(dxf([
+            {type: 'ARC', center: [0, 0], radius: 10, start, end}
+        ]))
+        const sweep_of = (start, end) => {
+            let sweep = end - start
+            while (sweep <= 1e-9) sweep += 360
+            while (sweep > 360) sweep -= 360
+            return sweep >= 360 - 1e-9 ? 360 : sweep
+        }
+        const arc_bounds = (start, end) => {
+            const sweep = sweep_of(start, end)
+            const points = []
+            const base = ((start % 360) + 360) % 360
+            for (const card of [0, 90, 180, 270]) {
+                let delta = card - base
+                if (delta < 0) delta += 360
+                if (delta <= sweep + 1e-9) points.push(around([0, 0], 10, card))
+            }
+            points.push(around([0, 0], 10, start), around([0, 0], 10, start + sweep))
+            const xs = points.map(point => point[0])
+            const ys = points.map(point => point[1])
+            return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]]
+        }
+        const check = (start, end, on_angle, off_angle) => {
+            const drawn = drawing(arc(start, end))
+            const [low, high] = arc_bounds(start, end)
+            lies_on(drawn.model, model_point(around([0, 0], 10, on_angle), low, high), 0.05).should.equal(true)
+            lies_on(drawn.model, model_point(around([0, 0], 10, off_angle), low, high), 0.05).should.equal(false)
+            near(drawn.view[0], 0, 1e-6)
+            near(drawn.view[1], 0, 1e-6)
+            near(drawn.view[2], high[0] - low[0], 1e-3)
+            near(drawn.view[3], high[1] - low[1], 1e-3)
+            near(drawn.width, drawn.view[2], 1e-6)
+            near(drawn.height, drawn.view[3], 1e-6)
+        }
+        // 90 degrees, the minor side of the circle
+        check(0, 90, 45, 225)
+        // end angle wraps past 0; the short arc still passes through 0 and not through 180
+        check(350, 10, 0, 180)
+        // a stated sweep longer than a full turn is the remaining partial arc
+        check(10, 400, 25, 180)
+        // a turn that closes is a circle, and every cardinal of it is drawn
+        const circle = drawing(arc(15, 15))
+        for (const angle of [0, 90, 180, 270]) {
+            lies_on(circle.model, model_point(around([0, 0], 10, angle), [-10, -10], [10, 10]), 0.05).should.equal(true)
+        }
+        near(circle.view[2], 20, 1e-3)
+        near(circle.view[3], 20, 1e-3)
+        // an explicit circle entity, not only a full-turn arc
+        const explicit = drawing(convert.dxf_to_svg(dxf([
+            {type: 'CIRCLE', center: [5, -2], radius: 3}
+        ])))
+        near(explicit.view[2], 6, 1e-3)
+        near(explicit.view[3], 6, 1e-3)
+        lies_on(explicit.model, model_point([8, -2], [2, -5], [8, 1]), 0.05).should.equal(true)
+        lies_on(explicit.model, model_point([5, -2], [2, -5], [8, 1]), 0.05).should.equal(false)
+    })
+
+    it('returns an empty svg for a dxf without geometry', function() {
+        const svg = convert.dxf_to_svg('0\nEOF\n')
+        svg.should.match(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg">/)
+        svg.should.not.match(/<path/)
+        svg.should.match(/<\/svg>$/)
+    })
+
+    const read_stl = text => {
+        text.should.match(/^solid ergogen\n/)
+        text.should.match(/\nendsolid ergogen\n$/)
+        const triangles = []
+        for (const facet of text.split('facet normal').slice(1)) {
+            const nums = facet.match(/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g).map(Number)
+            nums.should.have.length(12)
+            triangles.push([nums.slice(3, 6), nums.slice(6, 9), nums.slice(9, 12)])
+        }
+        return triangles
+    }
+
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    const cross = (a, b) => [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0]
+    ]
+
+    const mesh = triangles => {
+        let volume = 0
+        const min = [Infinity, Infinity, Infinity]
+        const max = [-Infinity, -Infinity, -Infinity]
+        const edges = new Map()
+        const add_edge = (a, b) => {
+            const key_of = point => point.map(value => Math.round(value * 1e6)).join(',')
+            const ka = key_of(a)
+            const kb = key_of(b)
+            const key = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`
+            const edge = edges.get(key) || {count: 0, a, b}
+            edge.count++
+            edges.set(key, edge)
+        }
+        for (const [a, b, c] of triangles) {
+            volume += dot(a, cross(b, c)) / 6
+            for (const point of [a, b, c]) {
+                for (let axis = 0; axis < 3; axis++) {
+                    min[axis] = Math.min(min[axis], point[axis])
+                    max[axis] = Math.max(max[axis], point[axis])
+                }
+            }
+            add_edge(a, b)
+            add_edge(b, c)
+            add_edge(c, a)
+        }
+        // a vertex of one polygon often lies in the middle of a neighbour's edge, so a
+        // closed solid still has edges that are not paired one to one. such an edge is
+        // only a real opening when its interior is not covered by another boundary edge
+        const boundary_edges = [...edges.values()].filter(edge => edge.count != 2)
+        const point_on_segment = (point, a, b) => {
+            const ab = sub(b, a)
+            const length2 = dot(ab, ab)
+            const t = length2 == 0 ? 0 : Math.max(0, Math.min(1, dot(sub(point, a), ab) / length2))
+            const closest = [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t]
+            return Math.hypot(closest[0] - point[0], closest[1] - point[1], closest[2] - point[2])
+        }
+        let boundary = 0
+        for (const edge of boundary_edges) {
+            const covered = [0.25, 0.5, 0.75].every(t => {
+                const point = edge.a.map((value, axis) => value + (edge.b[axis] - value) * t)
+                return boundary_edges.some(other => other != edge && point_on_segment(point, other.a, other.b) < 1e-5)
+            })
+            if (!covered) boundary++
+        }
+        return {volume, min, max, boundary, triangles: triangles.length}
+    }
+
+    // odd number of forward hits means the point is inside the solid
+    const inside = (triangles, origin) => {
+        const direction = [0.73, 0.19, 0.41]
+        let hits = 0
+        for (const [v0, v1, v2] of triangles) {
+            const edge1 = sub(v1, v0)
+            const edge2 = sub(v2, v0)
+            const pvec = cross(direction, edge2)
+            const det = dot(edge1, pvec)
+            if (Math.abs(det) < 1e-10) continue
+            const inv = 1 / det
+            const tvec = sub(origin, v0)
+            const u = dot(tvec, pvec) * inv
+            if (u < -1e-8 || u > 1 + 1e-8) continue
+            const qvec = cross(tvec, edge1)
+            const v = dot(direction, qvec) * inv
+            if (v < -1e-8 || u + v > 1 + 1e-8) continue
+            const t = dot(edge2, qvec) * inv
+            if (t > 1e-8) hits++
+        }
+        return hits % 2 == 1
+    }
+
+    const bounds_near = (solid, min, max, tolerance=1e-6) => {
+        for (let axis = 0; axis < 3; axis++) {
+            near(solid.min[axis], min[axis], tolerance)
+            near(solid.max[axis], max[axis], tolerance)
+        }
+    }
+
+    it('extrudes a jscad case to a closed stl solid', async function() {
+        const cube = {
+            points: {zones: {matrix: {}}},
+            outlines: {square: [{what: 'rectangle', where: true, size: [5, 5]}]},
+            cases: {cube: [{name: 'square', extrude: 5}]}
+        }
+        const quiet = await ergogen.process(cube)
+        should.equal(quiet.cases.cube.stl, undefined)
+        quiet.cases.cube.jscad.should.contain('function main')
+        const result = await ergogen.process(cube, {stl: true})
+        result.cases.cube.jscad.should.equal(quiet.cases.cube.jscad)
+        const solid = mesh(read_stl(result.cases.cube.stl))
+        bounds_near(solid, [-2.5, -2.5, 0], [2.5, 2.5, 5])
+        near(solid.volume, 125, 1e-6)
+        solid.boundary.should.equal(0)
+        solid.triangles.should.be.above(0)
+        inside(read_stl(result.cases.cube.stl), [0, 0, 2.5]).should.equal(true)
+        inside(read_stl(result.cases.cube.stl), [0, 0, 6]).should.equal(false)
+
+        // a private case is still converted when an empty run is promoted to debug
+        const hidden = await ergogen.process({
+            points: {zones: {matrix: {}}},
+            outlines: {_sq: [{what: 'rectangle', where: true, size: 4}]},
+            cases: {_box: [{name: '_sq', extrude: 2}]}
+        }, {stl: true})
+        const box = mesh(read_stl(hidden.cases._box.stl))
+        bounds_near(box, [-2, -2, 0], [2, 2, 2])
+        near(box.volume, 32, 1e-6)
+        box.boundary.should.equal(0)
+    })
+
+    it('keeps curves, holes and rotated case geometry', async function() {
+        const plate = {
+            points: {zones: {matrix: {}}},
+            outlines: {
+                panel: [
+                    {what: 'rectangle', where: true, size: [40, 20], corner: 5},
+                    {what: 'circle', where: true, radius: 4, operation: 'subtract'}
+                ],
+                peg: [{what: 'circle', where: true, radius: 3}]
+            },
+            cases: {
+                shell: [{name: 'panel', extrude: 4}],
+                peg: [{name: 'peg', extrude: 8, rotate: [90, 0, 0], shift: [0, 4, 4]}]
+            }
+        }
+        const plain = await ergogen.process(plate)
+        should.equal(plain.outlines.panel.svg, undefined)
+        plain.outlines.panel.dxf.should.contain('ARC')
+        plain.outlines.panel.dxf.should.contain('CIRCLE')
+        const result = await ergogen.process(plate, {svg: true, stl: true})
+        plain.outlines.panel.dxf.should.equal(result.outlines.panel.dxf)
+        plain.cases.shell.jscad.should.equal(result.cases.shell.jscad)
+
+        const drawn = drawing(result.outlines.panel.svg)
+        near(drawn.view[2], 40, 1e-3)
+        near(drawn.view[3], 20, 1e-3)
+        near(drawn.width, 40, 1e-3)
+        near(drawn.height, 20, 1e-3)
+        const low = [-20, -10]
+        const high = [20, 10]
+        const on = point => lies_on(drawn.model, model_point(point, low, high), 0.03).should.equal(true)
+        const off = point => lies_on(drawn.model, model_point(point, low, high), 0.03).should.equal(false)
+        on([0, 10])
+        on([20, 0])
+        on([15 + 5 * Math.cos(Math.PI / 4), 5 + 5 * Math.sin(Math.PI / 4)])
+        off([20, 10])
+        on([4, 0])
+        on([0, 4])
+        off([0, 0])
+
+        const shell = mesh(read_stl(result.cases.shell.stl))
+        bounds_near(shell, [-20, -10, 0], [20, 10, 4], 1e-4)
+        const expected_volume = 4 * (700 + 9 * Math.PI)
+        near(shell.volume, expected_volume, expected_volume * 0.01)
+        shell.boundary.should.equal(0)
+        const shell_tris = read_stl(result.cases.shell.stl)
+        inside(shell_tris, [0, 7, 2]).should.equal(true)
+        inside(shell_tris, [0, 0, 2]).should.equal(false)
+        inside(shell_tris, [19.2, 9.2, 2]).should.equal(false)
+
+        // the peg is a z cylinder rotated 90 degrees about x, then shifted by [0, 4, 4]
+        const peg = mesh(read_stl(result.cases.peg.stl))
+        bounds_near(peg, [-3, -4, 1], [3, 4, 7], 1e-4)
+        near(peg.volume, Math.PI * 9 * 8, Math.PI * 9 * 8 * 0.01)
+        peg.boundary.should.equal(0)
+        const peg_tris = read_stl(result.cases.peg.stl)
+        inside(peg_tris, [0, 0, 4]).should.equal(true)
+        inside(peg_tris, [0, 0, 20]).should.equal(false)
+    })
+})
