@@ -2,6 +2,7 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const {execFileSync} = require('child_process')
+const yaml = require('js-yaml')
 const m = require('makerjs')
 const convert = require('../../src/convert')
 const ergogen = require('../../src/ergogen')
@@ -286,23 +287,24 @@ describe('Convert', function() {
         a[0] * b[1] - a[1] * b[0]
     ]
 
-    const mesh = triangles => {
+    const mesh = text => {
+        const triangles = read_stl(text)
         let volume = 0
         const min = [Infinity, Infinity, Infinity]
         const max = [-Infinity, -Infinity, -Infinity]
         const edges = new Map()
+        const written = []
+        for (const line of text.match(/vertex\s+\S+\s+\S+\s+\S+/g)) written.push(line.trim().split(/\s+/).slice(1))
         const add_edge = (a, b) => {
-            const key_of = point => point.map(value => Math.round(value * 1e6)).join(',')
-            const ka = key_of(a)
-            const kb = key_of(b)
-            if (ka == kb) return
+            const ka = a.join(' ')
+            const kb = b.join(' ')
             const key = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`
             const edge = edges.get(key) || {count: 0, forward: 0}
             edge.count++
             if (ka < kb) edge.forward++
             edges.set(key, edge)
         }
-        for (const [a, b, c] of triangles) {
+        triangles.forEach(([a, b, c], index) => {
             volume += dot(a, cross(b, c)) / 6
             for (const point of [a, b, c]) {
                 for (let axis = 0; axis < 3; axis++) {
@@ -310,12 +312,14 @@ describe('Convert', function() {
                     max[axis] = Math.max(max[axis], point[axis])
                 }
             }
-            add_edge(a, b)
-            add_edge(b, c)
-            add_edge(c, a)
-        }
-        // every edge of a closed manifold is shared by two triangles, traversed in opposite directions
-        let boundary = 0
+            const tokens = [written[index * 3], written[index * 3 + 1], written[index * 3 + 2]]
+            add_edge(tokens[0], tokens[1])
+            add_edge(tokens[1], tokens[2])
+            add_edge(tokens[2], tokens[0])
+        })
+        // every edge of a closed manifold is shared by two triangles, traversed in opposite directions.
+        // "-0" is a different token from "0", so a negative zero left in the file is an open edge.
+        let boundary = (text.match(/(?:^|\s)-0(?![.\d])/g) || []).length
         for (const edge of edges.values()) {
             if (edge.count != 2 || edge.forward != 1) boundary++
         }
@@ -363,7 +367,7 @@ describe('Convert', function() {
         quiet.cases.cube.jscad.should.contain('function main')
         const result = await ergogen.process(cube, {stl: true})
         result.cases.cube.jscad.should.equal(quiet.cases.cube.jscad)
-        const solid = mesh(read_stl(result.cases.cube.stl))
+        const solid = mesh(result.cases.cube.stl)
         bounds_near(solid, [-2.5, -2.5, 0], [2.5, 2.5, 5])
         near(solid.volume, 125, 1e-6)
         solid.boundary.should.equal(0)
@@ -377,7 +381,7 @@ describe('Convert', function() {
             outlines: {_sq: [{what: 'rectangle', where: true, size: 4}]},
             cases: {_box: [{name: '_sq', extrude: 2}]}
         }, {stl: true})
-        const box = mesh(read_stl(hidden.cases._box.stl))
+        const box = mesh(hidden.cases._box.stl)
         bounds_near(box, [-2, -2, 0], [2, 2, 2])
         near(box.volume, 32, 1e-6)
         box.boundary.should.equal(0)
@@ -423,7 +427,7 @@ describe('Convert', function() {
         on([0, 4])
         off([0, 0])
 
-        const shell = mesh(read_stl(result.cases.shell.stl))
+        const shell = mesh(result.cases.shell.stl)
         bounds_near(shell, [-20, -10, 0], [20, 10, 4], 1e-4)
         const expected_volume = 4 * (700 + 9 * Math.PI)
         near(shell.volume, expected_volume, expected_volume * 0.01)
@@ -434,12 +438,29 @@ describe('Convert', function() {
         inside(shell_tris, [19.2, 9.2, 2]).should.equal(false)
 
         // the peg is a z cylinder rotated 90 degrees about x, then shifted by [0, 4, 4]
-        const peg = mesh(read_stl(result.cases.peg.stl))
+        const peg = mesh(result.cases.peg.stl)
         bounds_near(peg, [-3, -4, 1], [3, 4, 7], 1e-4)
         near(peg.volume, Math.PI * 9 * 8, Math.PI * 9 * 8 * 0.01)
         peg.boundary.should.equal(0)
         const peg_tris = read_stl(result.cases.peg.stl)
         inside(peg_tris, [0, 0, 4]).should.equal(true)
         inside(peg_tris, [0, 0, 20]).should.equal(false)
+    })
+
+    it('closes boolean meshes that share vertices across faces', async function() {
+        const operations = yaml.load(fs.readFileSync(path.join(__dirname, '..', 'cases', 'operations.yaml'), 'utf8'))
+        const result = await ergogen.process(operations, {stl: true})
+        const combination = mesh(result.cases.combination.stl)
+        bounds_near(combination, [-4, -4, 0], [4, 4, 7], 1e-4)
+        near(combination.volume, 146.128, 0.01)
+        combination.boundary.should.equal(0)
+        const combo = mesh(convert.jscad_to_stl(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'combo.jscad'), 'utf8')))
+        bounds_near(combo, [0, 0, 0], [20, 10, 5], 1e-4)
+        near(combo.volume, 520.875, 0.01)
+        combo.boundary.should.equal(0)
+        const plate = mesh(convert.jscad_to_stl(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'plate.jscad'), 'utf8')))
+        bounds_near(plate, [-26.894, -19.96, 0], [145.221, 97.243, 3], 1e-3)
+        near(plate.volume, 23052.321, 0.01)
+        plate.boundary.should.equal(0)
     })
 })

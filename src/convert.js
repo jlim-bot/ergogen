@@ -72,58 +72,171 @@ exports.jscad_to_stl = script => {
     const translate = (vector, solid) => solid.translate(vector)
     const rotate = (angles, solid) => solid.rotateX(angles[0]).rotateY(angles[1]).rotateZ(angles[2])
     const solid = new Function('CSG', 'CAG', 'translate', 'rotate', `${script}\nreturn main();`)(CSG, CAG, translate, rotate)
-    const fmt = n => n.toFixed(9).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
-    // CSG booleans leave vertices of one face lying on edges of another. Split those
-    // edges before triangulating, or the STL has T-junctions that checkers call open.
-    const polygons = solid.polygons.map(polygon => polygon.vertices.map(vertex => [vertex.pos.x, vertex.pos.y, vertex.pos.z]))
+    const fmt = n => (Object.is(n, -0) ? 0 : n).toFixed(9).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '').replace(/^-0$/, '0')
+    const quant = n => Math.round(n * 1e6) / 1e6
+    // weld first, so coordinates that will be written the same way are already one vertex
+    const polygons = solid.polygons.map(polygon => polygon.vertices.map(vertex => [quant(vertex.pos.x), quant(vertex.pos.y), quant(vertex.pos.z)]))
     const vertices = polygons.flat()
-    const triangles = []
-    for (const loop of polygons) {
+    const span_of = (start, end) => {
+        const span = [end[0] - start[0], end[1] - start[1], end[2] - start[2]]
+        return {span, span2: span[0] * span[0] + span[1] * span[1] + span[2] * span[2]}
+    }
+    const along_point = (point, start, span, span2, limit) => {
+        const offset = [point[0] - start[0], point[1] - start[1], point[2] - start[2]]
+        const along = (offset[0] * span[0] + offset[1] * span[1] + offset[2] * span[2]) / span2
+        if (along <= 1e-8 || along >= 1 - 1e-8) return null
+        const dx = start[0] + span[0] * along - point[0]
+        const dy = start[1] + span[1] * along - point[1]
+        const dz = start[2] + span[2] * along - point[2]
+        return dx * dx + dy * dy + dz * dz <= limit ? along : null
+    }
+    const same_winding = (normal, a, b, c) => {
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2]
+        const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]
+        const dot = normal[0] * (uy * vz - uz * vy) + normal[1] * (uz * vx - ux * vz) + normal[2] * (ux * vy - uy * vx)
+        return dot > 1e-8 * Math.hypot(normal[0], normal[1], normal[2])
+    }
+    const buckets = new Map()
+    for (const point of vertices) {
+        const key = Math.floor(point[0]) + ':' + Math.floor(point[1]) + ':' + Math.floor(point[2])
+        const list = buckets.get(key)
+        if (list) list.push(point)
+        else buckets.set(key, [point])
+    }
+    const nearby = (a, b) => {
+        const found = []
+        const x0 = Math.floor(Math.min(a[0], b[0]) - 1e-4)
+        const x1 = Math.floor(Math.max(a[0], b[0]) + 1e-4)
+        const y0 = Math.floor(Math.min(a[1], b[1]) - 1e-4)
+        const y1 = Math.floor(Math.max(a[1], b[1]) + 1e-4)
+        const z0 = Math.floor(Math.min(a[2], b[2]) - 1e-4)
+        const z1 = Math.floor(Math.max(a[2], b[2]) + 1e-4)
+        for (let x = x0; x <= x1; x++) {
+            for (let y = y0; y <= y1; y++) {
+                for (let z = z0; z <= z1; z++) {
+                    const list = buckets.get(x + ':' + y + ':' + z)
+                    if (list) for (const point of list) found.push(point)
+                }
+            }
+        }
+        return found
+    }
+    // a vertex of one face often lies on an edge of another; put it on that edge
+    const split_loop = (loop, limit) => {
         const ring = []
         for (let edge = 0; edge < loop.length; edge++) {
             const start = loop[edge]
             const end = loop[(edge + 1) % loop.length]
             ring.push(start)
-            const span = [end[0] - start[0], end[1] - start[1], end[2] - start[2]]
-            const span2 = span[0] * span[0] + span[1] * span[1] + span[2] * span[2]
+            const {span, span2} = span_of(start, end)
             const hits = []
-            for (const point of vertices) {
-                const offset = [point[0] - start[0], point[1] - start[1], point[2] - start[2]]
-                const along = (offset[0] * span[0] + offset[1] * span[1] + offset[2] * span[2]) / span2
-                if (along <= 1e-9 || along >= 1 - 1e-9) continue
-                const dx = start[0] + span[0] * along - point[0]
-                const dy = start[1] + span[1] * along - point[1]
-                const dz = start[2] + span[2] * along - point[2]
-                if (dx * dx + dy * dy + dz * dz <= 1e-10) hits.push([along, point])
+            for (const point of nearby(start, end)) {
+                const along = along_point(point, start, span, span2, limit)
+                if (along != null) hits.push([along, point])
             }
             hits.sort((left, right) => left[0] - right[0])
             let previous = -1
             for (const [along, point] of hits) {
-                if (along - previous <= 1e-9) continue
+                if (along - previous <= 1e-8) continue
                 previous = along
                 ring.push(point)
             }
         }
-        let cx = 0, cy = 0, cz = 0
-        for (const point of ring) {
-            cx += point[0]
-            cy += point[1]
-            cz += point[2]
-        }
-        const center = [cx / ring.length, cy / ring.length, cz / ring.length]
+        return ring
+    }
+    // clip ears so new diagonals stay inside the face, without adding a center point
+    const clip = ring => {
+        let nx = 0, ny = 0, nz = 0
         for (let index = 0; index < ring.length; index++) {
-            const a = ring[index]
-            const b = ring[(index + 1) % ring.length]
-            const ux = a[0] - center[0], uy = a[1] - center[1], uz = a[2] - center[2]
-            const vx = b[0] - center[0], vy = b[1] - center[1], vz = b[2] - center[2]
-            const nx = uy * vz - uz * vy
-            const ny = uz * vx - ux * vz
-            const nz = ux * vy - uy * vx
-            triangles.push([center, a, b, nx, ny, nz])
+            const start = ring[index]
+            const end = ring[(index + 1) % ring.length]
+            nx += (start[1] - end[1]) * (start[2] + end[2])
+            ny += (start[2] - end[2]) * (start[0] + end[0])
+            nz += (start[0] - end[0]) * (start[1] + end[1])
+        }
+        const normal = [nx, ny, nz]
+        const verts = ring.slice()
+        const tris = []
+        const limit = verts.length * verts.length + 1
+        let guard = 0
+        while (verts.length > 3 && guard++ < limit) {
+            for (let index = 0; index < verts.length; index++) {
+                const a = verts[(index + verts.length - 1) % verts.length]
+                const b = verts[index]
+                const c = verts[(index + 1) % verts.length]
+                if (!same_winding(normal, a, b, c)) continue
+                const {span, span2} = span_of(a, c)
+                let blocked = false
+                for (const point of nearby(a, c)) {
+                    if (point == a || point == b || point == c) continue
+                    if (along_point(point, a, span, span2, 1e-12) != null) blocked = true
+                }
+                if (blocked) continue
+                tris.push([a, b, c])
+                verts.splice(index, 1)
+                break
+            }
+        }
+        if (verts.length == 3 && same_winding(normal, verts[0], verts[1], verts[2])) tris.push([verts[0], verts[1], verts[2]])
+        return tris
+    }
+    let faces = []
+    polygons.forEach((loop, index) => {
+        for (const triangle of clip(split_loop(loop, 1e-10))) faces.push({index, triangle})
+    })
+    // diagonals from clipping can still pass through a vertex; split those too
+    const refined = []
+    for (const face of faces) {
+        for (const triangle of clip(split_loop(face.triangle, 1e-10))) refined.push({index: face.index, triangle})
+    }
+    faces = refined
+    const edge_key = (a, b) => {
+        const ka = a.join(',')
+        const kb = b.join(',')
+        return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`
+    }
+    const bad_edges = list => {
+        const edges = new Map()
+        for (const face of list) {
+            const [a, b, c] = face.triangle
+            for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+                const key = edge_key(u, v)
+                const edge = edges.get(key) || {count: 0, owners: new Set()}
+                edge.count++
+                edge.owners.add(face)
+                edges.set(key, edge)
+            }
+        }
+        let bad = 0
+        for (const edge of edges.values()) if (edge.count != 2) bad++
+        return {edges, bad}
+    }
+    // a face whose edges are already used by the boundary is an internal wall and does not bound the solid
+    let guard = 0
+    while (guard++ < polygons.length) {
+        const {edges, bad} = bad_edges(faces)
+        if (bad == 0) break
+        const touched = new Set()
+        for (const edge of edges.values()) {
+            if (edge.count == 2) continue
+            for (const owner of edge.owners) touched.add(owner)
+        }
+        for (const owner of touched) {
+            const next = bad_edges(faces.filter(face => face != owner)).bad
+            if (next < bad) {
+                faces = faces.filter(face => face != owner)
+                break
+            }
         }
     }
     const lines = ['solid ergogen']
-    for (const [a, b, c, nx, ny, nz] of triangles) {
+    for (const face of faces) {
+        const [a, b, c] = face.triangle
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2]
+        const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]
+        const nx = uy * vz - uz * vy
+        const ny = uz * vx - ux * vz
+        const nz = ux * vy - uy * vx
         const inv = 1 / Math.hypot(nx, ny, nz)
         lines.push(
             `facet normal ${fmt(nx * inv)} ${fmt(ny * inv)} ${fmt(nz * inv)}`,
