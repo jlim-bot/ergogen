@@ -113,14 +113,19 @@ if (!fs.existsSync(config_file)) {
     process.exit(2)
 }
 
-if (config_file.endsWith('.dxf')) {
-    const svg = ergogen.dxf_to_svg(fs.readFileSync(config_file).toString())
+const file_conversion = {
+    '.dxf': ['.svg', ergogen.dxf_to_svg],
+    '.jscad': ['.stl', ergogen.jscad_to_stl]
+}[path.extname(config_file)]
+if (file_conversion) {
+    const [extension, convert_file] = file_conversion
+    const output = convert_file(fs.readFileSync(config_file).toString())
     if (args.clean) {
         console.log('Cleaning output folder...')
         fs.emptyDirSync(args.o)
     }
     fs.mkdirpSync(args.o)
-    fs.writeFileSync(path.join(args.o, path.basename(config_file, '.dxf') + '.svg'), svg)
+    fs.writeFileSync(path.join(args.o, path.basename(config_file, path.extname(config_file)) + extension), output)
     console.log('Done.')
     console.log()
     return

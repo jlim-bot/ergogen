@@ -122,5 +122,6 @@ module.exports = {
     version,
     process,
     inject,
-    dxf_to_svg: convert.dxf_to_svg
+    dxf_to_svg: convert.dxf_to_svg,
+    jscad_to_stl: convert.jscad_to_stl
 }
