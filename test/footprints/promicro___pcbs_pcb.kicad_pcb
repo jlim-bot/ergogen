@@ -151,7 +151,7 @@
   
         
       (module ProMicro (layer F.Cu) (tedit 5B307E4C)
-      (at 0 0 0)
+      (at 187.032 148.5 0)
 
       
       (fp_text reference "MCU1" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -233,7 +233,7 @@
 
         
       (module ProMicro (layer F.Cu) (tedit 5B307E4C)
-      (at 50 0 0)
+      (at 237.032 148.5 0)
 
       
       (fp_text reference "MCU2" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))

@@ -37,6 +37,7 @@ module.exports = {
 
     body: params => {
         const date_text = new Date().toISOString().slice(0, 10)
+        const paper = params.paper == 'User' ? `"User" ${params.paper_w} ${params.paper_h}` : `"${params.paper}"`
         const net_text = params.nets.join('\n')
         const footprint_text = params.footprints.join('\n')
         const outline_text = Object.values(params.outlines).join('\n')
@@ -51,7 +52,7 @@ module.exports = {
     (thickness 1.6)
     (legacy_teardrops no)
   )
-  (paper "A3")
+  (paper ${paper})
   (title_block
     (title "${params.name}")
     (date "${date_text}")

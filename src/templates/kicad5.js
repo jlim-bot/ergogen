@@ -33,6 +33,7 @@ module.exports = {
     },
 
     body: params => {
+        const page = params.paper == 'User' ? `User ${params.paper_w} ${params.paper_h}` : params.paper
 
         const net_text = params.nets.join('\n')
         const netclass_text = params.nets.map(net => `(add_net "${net.name}")`).join('\n')
@@ -43,7 +44,7 @@ module.exports = {
 
 (kicad_pcb (version 20171130) (host pcbnew 5.1.6)
 
-  (page A3)
+  (page ${page})
   (title_block
     (title "${params.name}")
     (rev "${params.version}")
