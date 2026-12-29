@@ -131,7 +131,7 @@ exports.twodee = (model, options) => {
         result.yaml = assembly
     }
     if (debug || svg) {
-      result.svg = makerjs.exporter.toSVG(assembly)
+        result.svg = makerjs.exporter.toSVG(assembly)
     }
     return result
 }

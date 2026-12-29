@@ -36,8 +36,14 @@ const args = yargs(hideBin(process.argv))
     })
     .option('svg', {
         alias: 'generate-svg',
-        default: false,
+        default: true,
         describe: 'Generate SVG outputs',
+        type: 'boolean'
+    })
+    .option('stl', {
+        alias: 'generate-stl',
+        default: true,
+        describe: 'Generate STL outputs from case models',
         type: 'boolean'
     })
     .argv
@@ -107,6 +113,24 @@ if (!fs.existsSync(config_file)) {
     process.exit(2)
 }
 
+const file_conversion = {
+    '.dxf': ['.svg', ergogen.dxf_to_svg],
+    '.jscad': ['.stl', ergogen.jscad_to_stl]
+}[path.extname(config_file)]
+if (file_conversion) {
+    const [extension, convert_file] = file_conversion
+    const output = convert_file(fs.readFileSync(config_file).toString())
+    if (args.clean) {
+        console.log('Cleaning output folder...')
+        fs.emptyDirSync(args.o)
+    }
+    fs.mkdirpSync(args.o)
+    fs.writeFileSync(path.join(args.o, path.basename(config_file, path.extname(config_file)) + extension), output)
+    console.log('Done.')
+    console.log()
+    return
+}
+
 let config_text = ''
 let injections = []
 
@@ -142,7 +166,8 @@ try {
         config_text,
         {
             debug: args['debug'],
-            svg: args['svg']
+            svg: args['svg'],
+            stl: args['stl']
         },
         s => console.log(s)
     )
@@ -173,7 +198,7 @@ const composite = (data, rel) => {
         fs.mkdirpSync(path.dirname(abs))
         fs.writeFileSync(abs + '.yaml', yamldump(data.yaml))
     }
-    for (const format of ['svg', 'dxf', 'jscad']) {
+    for (const format of ['svg', 'dxf', 'jscad', 'stl']) {
         if (data[format]) {
             fs.mkdirpSync(path.dirname(abs))
             fs.writeFileSync(abs + '.' + format, data[format])

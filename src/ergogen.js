@@ -6,6 +6,7 @@ const points_lib = require('./points')
 const outlines_lib = require('./outlines')
 const cases_lib = require('./cases')
 const pcbs_lib = require('./pcbs')
+const convert = require('./convert')
 
 const version = require('../package.json').version
 
@@ -15,7 +16,7 @@ const process = async (raw, options={}, logger=()=>{}) => {
     let empty = true
     let [config, format] = io.interpret(raw, logger)
     let suffix = format
-    let { debug = false, svg = false } = options
+    let { debug = false, svg = false, stl = false } = options
     // KLE conversion warrants automaticly engaging debug mode
     // as, usually, we're only interested in the points anyway
     if (format == 'KLE') {
@@ -77,6 +78,9 @@ const process = async (raw, options={}, logger=()=>{}) => {
     for (const [case_name, case_script] of Object.entries(cases)) {
         if (!debug && case_name.startsWith('_')) continue
         results.cases[case_name] = {jscad: case_script}
+        if (stl) {
+            results.cases[case_name].stl = convert.jscad_to_stl(case_script)
+        }
         empty = false
     }
 
@@ -91,7 +95,7 @@ const process = async (raw, options={}, logger=()=>{}) => {
 
     if (!debug && empty) {
         logger('Output would be empty, rerunning in debug mode...')
-        return process(raw, {debug: true, svg}, () => {})
+        return process(raw, {debug: true, svg, stl}, () => {})
     }
     return results
 }
@@ -117,5 +121,7 @@ const inject = (type, name, value) => {
 module.exports = {
     version,
     process,
-    inject
+    inject,
+    dxf_to_svg: convert.dxf_to_svg,
+    jscad_to_stl: convert.jscad_to_stl
 }
