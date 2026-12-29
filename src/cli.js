@@ -36,13 +36,13 @@ const args = yargs(hideBin(process.argv))
     })
     .option('svg', {
         alias: 'generate-svg',
-        default: false,
+        default: true,
         describe: 'Generate SVG outputs',
         type: 'boolean'
     })
     .option('stl', {
         alias: 'generate-stl',
-        default: false,
+        default: true,
         describe: 'Generate STL outputs from case models',
         type: 'boolean'
     })
