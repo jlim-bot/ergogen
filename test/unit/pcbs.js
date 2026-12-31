@@ -169,9 +169,9 @@ describe('PCBs', function() {
             })).pcbs.main
             const [w, h] = sheet_of(text)
             const at = text.match(/\(at\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)\)/)
-            // a semicircle of radius 10 bulges 10mm off the diameter, so its center
-            // is 5mm from the footprint origin toward the bulge
-            const bulge = sweep > 0 ? -5 : 5
+            // a positive legacy angle is clockwise on screen, so this radius-10
+            // semicircle bulges +Y and its center sits 5mm below the origin
+            const bulge = sweep > 0 ? 5 : -5
             ;(+at[1]).should.be.closeTo(w / 2, 1e-6)
             ;(+at[2] + bulge).should.be.closeTo(h / 2, 1e-6)
         }

@@ -195,8 +195,10 @@ const bounds_of = (footprints, models) => {
         add(x, y - r)
         add(x, y + r)
     }
-    // `start` is a point on the arc, `sweep` is the KiCad angle in degrees.
+    // `start` is a point on the arc. A legacy fp_arc angle is clockwise on
+    // screen; rot() is counterclockwise, so the sweep is negated.
     const add_arc = (cx, cy, sx, sy, sweep) => {
+        sweep = -sweep
         const dx = sx - cx
         const dy = sy - cy
         const radius = Math.hypot(dx, dy)
