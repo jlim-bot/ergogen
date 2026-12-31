@@ -282,8 +282,10 @@ const bounds_of = (footprints, models) => {
                 }
                 for (const hit of body.matchAll(pad_re)) {
                     const px = parseFloat(hit[2]), py = parseFloat(hit[3])
+                    // Position is footprint-relative. The angle is already absolute
+                    // on the board, and an omitted angle is 0.
                     const [pcx, pcy] = rot(px, py, mr)
-                    const total = mr + parseFloat(hit[4] || 0)
+                    const orient = parseFloat(hit[4] || 0)
                     const w = parseFloat(hit[5]), h = parseFloat(hit[6])
                     if (hit[1] == 'circle') {
                         add_circle(mx + pcx, my + pcy, Math.max(w, h) / 2)
@@ -292,13 +294,13 @@ const bounds_of = (footprints, models) => {
                         const reach = Math.abs(w - h) / 2
                         const axis = w >= h ? [[-reach, 0], [reach, 0]] : [[0, -reach], [0, reach]]
                         for (const [ax, ay] of axis) {
-                            const [rx, ry] = rot(ax, ay, total)
+                            const [rx, ry] = rot(ax, ay, orient)
                             add_circle(mx + pcx + rx, my + pcy + ry, rad)
                         }
                     } else {
                         const hx = w / 2, hy = h / 2
                         for (const [ax, ay] of [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]]) {
-                            const [rx, ry] = rot(ax, ay, total)
+                            const [rx, ry] = rot(ax, ay, orient)
                             add(mx + pcx + rx, my + pcy + ry)
                         }
                     }

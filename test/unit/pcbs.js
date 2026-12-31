@@ -143,6 +143,40 @@ describe('PCBs', function() {
         ;(placed[1][1] - placed[0][1]).should.be.closeTo(-15, 1e-6)
     })
 
+    it('centers a rotated non-square pad using its absolute angle', async function() {
+        ergogen.inject('footprint', 'sheet_pad', {
+            params: {designator: 'P'},
+            body: p => `
+                (module sheet_pad (layer F.Cu) (tedit 0)
+                    ${p.at}
+                    (fp_line (start 0 0) (end 0 0) (layer Dwgs.User) (width 0.15))
+                    (pad 1 smd rect (at 6 0 ${p.r}) (size 10 2) (layers F.Cu))
+                )
+            `
+        })
+        const text = (await ergogen.process({
+            points: {zones: {matrix: null}},
+            pcbs: {main: {footprints: {
+                pad: {what: 'sheet_pad', where: true, adjust: {rotate: 90}}
+            }}}
+        })).pcbs.main
+        const [w, h] = sheet_of(text)
+        const at = text.match(/\(module\s+sheet_pad\b[\s\S]*?\(at\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)\)/)
+        const pad = text.match(/\(pad\s+\S+\s+\S+\s+\S+\s+\(at\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)\)\s+\(size\s+([-\d.eE+]+)\s+([-\d.eE+]+)\)/)
+        const mx = +at[1], my = +at[2], mr = +at[3]
+        const [pcx, pcy] = rot(+pad[1], +pad[2], mr)
+        const box = new_box()
+        add(box, mx, my)
+        const hw = +pad[4] / 2, hh = +pad[5] / 2
+        for (const [ax, ay] of [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]]) {
+            const [rx, ry] = rot(ax, ay, +pad[3])
+            add(box, mx + pcx + rx, my + pcy + ry)
+        }
+        const [cx, cy] = center_of(box)
+        cx.should.be.closeTo(w / 2, 1e-6)
+        cy.should.be.closeTo(h / 2, 1e-6)
+    })
+
     it('includes arc extremes and global traces in the centered bounds', async function() {
         ergogen.inject('footprint', 'sheet_arc', {
             params: {designator: 'A', sweep: 180},
