@@ -116,7 +116,7 @@
 
                 (module trace_test (layer F.Cu) (tedit 5CF31DEF)
 
-                    (at 1 -1 30)
+                    (at 201 147.75 30)
 
                     (pad 1 smd rect (at 0 0 30) (size 1 1) (layers F.Cu F.Paste F.Mask)
                         (net 1 "P1") (solder_mask_margin 0.2))
@@ -126,14 +126,14 @@
 
                 )
 
-                (segment (start 1 -1) (end 7.830127 0.8301270000000001) (width 0.475) (layer F.Cu) (net 1))
+                (segment (start 201 147.75) (end 207.830127 149.580127) (width 0.475) (layer F.Cu) (net 1))
 
             
 
 
                 (module trace_test (layer B.Cu) (tedit 5CF31DEF)
 
-                    (at 19 -1 -30)
+                    (at 219 147.75 -30)
 
                     (pad 1 smd rect (at 0 0 -30) (size 1 1) (layers B.Cu B.Paste B.Mask)
                         (net 1 "P1") (solder_mask_margin 0.2))
@@ -143,14 +143,14 @@
 
                 )
 
-                (segment (start 19 -1) (end 12.169872999999999 0.8301270000000001) (width 0.475) (layer B.Cu) (net 1))
+                (segment (start 219 147.75) (end 212.169873 149.580127) (width 0.475) (layer B.Cu) (net 1))
 
             
 
 
                 (module zone_test (layer F.Cu) (tedit 5CF31DEF)
 
-                    (at 1 -1 30)
+                    (at 201 147.75 30)
 
                     (pad 1 smd rect (at 0 0 30) (size 1 1) (layers F.Cu F.Paste F.Mask)
                         (net 1 "P1") (solder_mask_margin 0.2))
@@ -164,7 +164,7 @@
                     (connect_pads (clearance 0.508))
                     (min_thickness 0.254)
                     (fill yes (arc_segments 32) (thermal_gap 0.508) (thermal_bridge_width 0.508))
-                    (polygon (pts (xy 7.830127 0.8301270000000001) (xy 2.830127 -7.830127) (xy -5.830127 -2.830127) (xy -0.8301270000000001 5.830127)))
+                    (polygon (pts (xy 207.830127 149.580127) (xy 202.830127 140.919873) (xy 194.169873 145.919873) (xy 199.169873 154.580127)))
                 )
 
             
@@ -172,7 +172,7 @@
 
                 (module dynamic_net_test (layer F.Cu) (tedit 5CF31DEF)
 
-                    (at 0 0 0)
+                    (at 200 148.75 0)
 
                     (pad 1 smd rect (at 0 0 0) (size 1 1) (layers F.Cu F.Paste F.Mask)
                         (net 2 "T4_1") (solder_mask_margin 0.2))
@@ -190,7 +190,7 @@
 
                 (module anchor_test (layer F.Cu) (tedit 5CF31DEF)
 
-                    (at 0 0 0)
+                    (at 200 148.75 0)
 
                     (fp_line (start 0 0) (end 10 -10) (layer Dwgs.User) (width 0.05))
 
@@ -201,7 +201,7 @@
 
                 (module anchor_test (layer F.Cu) (tedit 5CF31DEF)
 
-                    (at 0 0 0)
+                    (at 200 148.75 0)
 
                     (fp_line (start 0 0) (end 0 0) (layer Dwgs.User) (width 0.05))
 
@@ -212,7 +212,7 @@
 
                 (module arrobj_test (layer F.Cu) (tedit 5CF31DEF)
 
-                    (at 0 0 0)
+                    (at 200 148.75 0)
 
                     (fp_line (start 5 5) (end 6 6) (layer Dwgs.User) (width 0.05))
 (fp_line (start 5 5) (end 7 7) (layer Dwgs.User) (width 0.05))
@@ -225,7 +225,7 @@
 
                 (module arrobj_test (layer F.Cu) (tedit 5CF31DEF)
 
-                    (at 0 0 0)
+                    (at 200 148.75 0)
 
                     (fp_line (start 5 5) (end 6 6) (layer Dwgs.User) (width 0.05))
 (fp_line (start 5 5) (end 7 5) (layer Dwgs.User) (width 0.05))
@@ -234,14 +234,14 @@
                 )
 
             
-  (gr_line (start -9.5 9.5) (end 9.5 9.5) (angle 90) (layer Edge.Cuts) (width 0.15))
-(gr_line (start 9.5 9.5) (end 9.5 -9.5) (angle 90) (layer Edge.Cuts) (width 0.15))
-(gr_line (start 9.5 -9.5) (end -9.5 -9.5) (angle 90) (layer Edge.Cuts) (width 0.15))
-(gr_line (start -9.5 -9.5) (end -9.5 9.5) (angle 90) (layer Edge.Cuts) (width 0.15))
-(gr_line (start 10.5 9.5) (end 29.5 9.5) (angle 90) (layer Edge.Cuts) (width 0.15))
-(gr_line (start 29.5 9.5) (end 29.5 -9.5) (angle 90) (layer Edge.Cuts) (width 0.15))
-(gr_line (start 29.5 -9.5) (end 10.5 -9.5) (angle 90) (layer Edge.Cuts) (width 0.15))
-(gr_line (start 10.5 -9.5) (end 10.5 9.5) (angle 90) (layer Edge.Cuts) (width 0.15))
+  (gr_line (start 190.5 158.25) (end 209.5 158.25) (angle 90) (layer Edge.Cuts) (width 0.15))
+(gr_line (start 209.5 158.25) (end 209.5 139.25) (angle 90) (layer Edge.Cuts) (width 0.15))
+(gr_line (start 209.5 139.25) (end 190.5 139.25) (angle 90) (layer Edge.Cuts) (width 0.15))
+(gr_line (start 190.5 139.25) (end 190.5 158.25) (angle 90) (layer Edge.Cuts) (width 0.15))
+(gr_line (start 210.5 158.25) (end 229.5 158.25) (angle 90) (layer Edge.Cuts) (width 0.15))
+(gr_line (start 229.5 158.25) (end 229.5 139.25) (angle 90) (layer Edge.Cuts) (width 0.15))
+(gr_line (start 229.5 139.25) (end 210.5 139.25) (angle 90) (layer Edge.Cuts) (width 0.15))
+(gr_line (start 210.5 139.25) (end 210.5 158.25) (angle 90) (layer Edge.Cuts) (width 0.15))
 
 )
 

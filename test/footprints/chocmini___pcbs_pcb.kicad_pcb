@@ -111,7 +111,7 @@
   
           
         (module lib:Kailh_PG1232 (layer F.Cu) (tedit 5E1ADAC2)
-        (at 0 0 0) 
+        (at 134.125 148.5 0) 
 
                 
         (fp_text reference "S1" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -160,7 +160,7 @@
 
           
         (module lib:Kailh_PG1232 (layer F.Cu) (tedit 5E1ADAC2)
-        (at 50 0 0) 
+        (at 184.125 148.5 0) 
 
                 
         (fp_text reference "S2" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -215,7 +215,7 @@
 
           
         (module lib:Kailh_PG1232 (layer F.Cu) (tedit 5E1ADAC2)
-        (at 100 0 0) 
+        (at 234.125 148.5 0) 
 
                 
         (fp_text reference "S3" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -270,7 +270,7 @@
 
           
         (module lib:Kailh_PG1232 (layer F.Cu) (tedit 5E1ADAC2)
-        (at 150 0 0) 
+        (at 284.125 148.5 0) 
 
                 
         (fp_text reference "S4" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))

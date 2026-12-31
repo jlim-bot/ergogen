@@ -138,7 +138,7 @@
 
     (module ALPS (layer F.Cu) (tedit 5CF31DEF)
 
-        (at 0 0 0)
+        (at 161.935 223.5 0)
         
         
         (fp_text reference "S1" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -167,7 +167,7 @@
         (descr "JST PH series connector, S2B-PH-K, side entry type, through hole, Datasheet: http://www.jst-mfg.com/product/pdf/eng/ePH.pdf")
         (tags "connector jst ph")
 
-        (at 50 0 0)
+        (at 211.935 223.5 0)
 
         
         (fp_text reference "JST1" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -193,7 +193,7 @@
     
 
         (module lib:Jumper (layer F.Cu) (tedit 5E1ADAC2)
-        (at 100 0 0) 
+        (at 261.935 223.5 0) 
 
                 
         (fp_text reference "J1" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -207,7 +207,7 @@
     
 
         (module lib:OLED_headers (layer F.Cu) (tedit 5E1ADAC2)
-        (at 0 -50 0) 
+        (at 161.935 173.5 0) 
 
                 
         (fp_text reference "OLED1" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -228,7 +228,7 @@
     
     (module OMRON_B3F-4055 (layer F.Cu) (tstamp 5BF2CC94)
 
-        (at 50 -50 0)
+        (at 211.935 173.5 0)
         
         (fp_text reference "S2" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
         (fp_text value "" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -255,7 +255,7 @@
     
         (module WS2812B (layer F.Cu) (tedit 53BEE615)
 
-            (at 100 -50 0)
+            (at 261.935 173.5 0)
 
             
             (fp_text reference "LED1" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -289,7 +289,7 @@
 
         (module rotary_encoder (layer F.Cu) (tedit 603326DE)
 
-            (at 0 -100 0)
+            (at 161.935 123.5 0)
         
             
             (fp_text reference "ROT1" (at 0 0.5) (layer F.SilkS) 
@@ -340,7 +340,7 @@
 
         
         (module RollerEncoder_Panasonic_EVQWGD001 (layer F.Cu) (tedit 6040A10C)
-        (at 50 -100 0)   
+        (at 211.935 123.5 0)   
         (fp_text reference REF** (at 0 0 0) (layer F.Fab) (effects (font (size 1 1) (thickness 0.15))))
         (fp_text value RollerEncoder_Panasonic_EVQWGD001 (at -0.1 9 0) (layer F.Fab) (effects (font (size 1 1) (thickness 0.15))))
         
@@ -377,7 +377,7 @@
         
         (module E73:SPDT_C128955 (layer F.Cu) (tstamp 5BF2CC3C)
 
-            (at 100 -100 0)
+            (at 261.935 123.5 0)
 
             
             (fp_text reference "T1" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -415,7 +415,7 @@
         
 
       (module VIA-0.6mm (layer F.Cu) (tedit 591DBFB0)
-      (at 0 -150 0)   
+      (at 161.935 73.5 0)   
       
       (fp_text reference REF** (at 0 1.4) (layer F.SilkS) hide (effects (font (size 1 1) (thickness 0.15))))
       (fp_text value VIA-0.6mm (at 0 -1.4) (layer F.Fab) hide (effects (font (size 1 1) (thickness 0.15))))
@@ -427,7 +427,7 @@
 
         
         (module RollerEncoder_Panasonic_EVQWGD001 (layer F.Cu) (tedit 6040A10C)
-        (at 50 -150 0)   
+        (at 211.935 73.5 0)   
         (fp_text reference REF** (at 0 0 0) (layer F.Fab) (effects (font (size 1 1) (thickness 0.15))))
         (fp_text value RollerEncoder_Panasonic_EVQWGD001 (at -0.1 9 0) (layer F.Fab) (effects (font (size 1 1) (thickness 0.15))))
         
@@ -486,7 +486,7 @@
         
         (module E73:SPDT_C128955 (layer F.Cu) (tstamp 5BF2CC3C)
 
-            (at 100 -150 0)
+            (at 261.935 73.5 0)
 
             
             (fp_text reference "T2" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))

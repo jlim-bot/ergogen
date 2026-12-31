@@ -111,7 +111,7 @@
   
         
       (module PG1350 (layer F.Cu) (tedit 5DD50112)
-      (at 0 0 0)
+      (at 83.7125 148.5 0)
 
       
       (fp_text reference "S1" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -144,7 +144,7 @@
 
         
       (module PG1350 (layer F.Cu) (tedit 5DD50112)
-      (at 50 0 0)
+      (at 133.7125 148.5 0)
 
       
       (fp_text reference "S2" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -183,7 +183,7 @@
 
         
       (module PG1350 (layer F.Cu) (tedit 5DD50112)
-      (at 100 0 0)
+      (at 183.7125 148.5 0)
 
       
       (fp_text reference "S3" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -221,7 +221,7 @@
 
         
       (module PG1350 (layer F.Cu) (tedit 5DD50112)
-      (at 150 0 0)
+      (at 233.7125 148.5 0)
 
       
       (fp_text reference "S4" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -258,7 +258,7 @@
 
         
       (module PG1350 (layer F.Cu) (tedit 5DD50112)
-      (at 200 0 0)
+      (at 283.7125 148.5 0)
 
       
       (fp_text reference "S5" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -304,7 +304,7 @@
 
         
       (module PG1350 (layer F.Cu) (tedit 5DD50112)
-      (at 250 0 0)
+      (at 333.7125 148.5 0)
 
       
       (fp_text reference "S6" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))

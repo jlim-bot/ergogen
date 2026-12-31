@@ -88,7 +88,7 @@
   
         
       (module MX (layer F.Cu) (tedit 5DD4F656)
-      (at 0 0 0)
+      (at 192.5 148.5 0)
 
       
       (fp_text reference "S1" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
@@ -118,19 +118,19 @@
             (pad 2 thru_hole circle (at -3.81 -2.54) (size 2.286 2.286) (drill 1.4986) (layers *.Cu *.Mask) (net 2 "to"))
           )
         
-  (gr_line (start -12 25) (end 12 25) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
-(gr_line (start 12.5 24.5) (end 12.5 21.6506351) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
-(gr_line (start 12.5 -21.650635100000002) (end 12.5 -24.5) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
-(gr_line (start -12 -25) (end 12 -25) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
-(gr_line (start -12.5 -24.5) (end -12.5 -21.650635100000002) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
-(gr_line (start -12.5 21.6506351) (end -12.5 24.5) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
-(gr_arc (start 12 25) (mid 12.3535534 24.8535534) (end 12.5 24.5) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
-(gr_arc (start 12.5 -24.5) (mid 12.3535534 -24.8535534) (end 12 -25) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
-(gr_arc (start -12 -25) (mid -12.3535534 -24.8535534) (end -12.5 -24.5) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
-(gr_arc (start -12.5 24.5) (mid -12.3535534 24.8535534) (end -12 25) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
-(gr_arc (start 12.5 21.6506351) (mid 25 0) (end 12.5 -21.6506351) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
-(gr_arc (start -12.5 -21.6506351) (mid -25 0) (end -12.5 21.6506351) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
-(gr_circle (center 50 0) (end 60 0) (layer Edge.Cuts) (stroke (width 0.15) (type default)) (fill none))
+  (gr_line (start 180.5 173.5) (end 204.5 173.5) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
+(gr_line (start 205 173) (end 205 170.1506351) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
+(gr_line (start 205 126.8493649) (end 205 124) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
+(gr_line (start 180.5 123.5) (end 204.5 123.5) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
+(gr_line (start 180 124) (end 180 126.8493649) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
+(gr_line (start 180 170.1506351) (end 180 173) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
+(gr_arc (start 204.5 173.5) (mid 204.8535534 173.3535534) (end 205 173) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
+(gr_arc (start 205 124) (mid 204.8535534 123.6464466) (end 204.5 123.5) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
+(gr_arc (start 180.5 123.5) (mid 180.1464466 123.6464466) (end 180 124) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
+(gr_arc (start 180 173) (mid 180.1464466 173.3535534) (end 180.5 173.5) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
+(gr_arc (start 205 170.1506351) (mid 217.5 148.5) (end 205 126.8493649) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
+(gr_arc (start 180 126.8493649) (mid 167.5 148.5) (end 180 170.1506351) (layer Edge.Cuts) (stroke (width 0.15) (type default)))
+(gr_circle (center 242.5 148.5) (end 252.5 148.5) (layer Edge.Cuts) (stroke (width 0.15) (type default)) (fill none))
 
 )
 

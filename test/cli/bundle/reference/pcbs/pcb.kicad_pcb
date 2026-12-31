@@ -106,16 +106,16 @@
 
   
     (module injected_test_footprint (layer F.Cu) (tedit 5E1ADAC2)
-    (at 0 0 0) 
+    (at 210 148.5 0) 
 
             
     (fp_text reference "I1" (at 0 0) (layer F.SilkS) hide (effects (font (size 1.27 1.27) (thickness 0.15))))
     )
   
-  (gr_line (start -9 9) (end 9 9) (angle 90) (layer Edge.Cuts) (width 0.15))
-(gr_line (start 9 9) (end 9 -9) (angle 90) (layer Edge.Cuts) (width 0.15))
-(gr_line (start 9 -9) (end -9 -9) (angle 90) (layer Edge.Cuts) (width 0.15))
-(gr_line (start -9 -9) (end -9 9) (angle 90) (layer Edge.Cuts) (width 0.15))
+  (gr_line (start 201 157.5) (end 219 157.5) (angle 90) (layer Edge.Cuts) (width 0.15))
+(gr_line (start 219 157.5) (end 219 139.5) (angle 90) (layer Edge.Cuts) (width 0.15))
+(gr_line (start 219 139.5) (end 201 139.5) (angle 90) (layer Edge.Cuts) (width 0.15))
+(gr_line (start 201 139.5) (end 201 157.5) (angle 90) (layer Edge.Cuts) (width 0.15))
 
 )
 
